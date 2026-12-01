@@ -1,3 +1,4 @@
+import {localMemoryAllowed} from "@/features/ai-tutor/unifiedMemoryPersistence";
 import {visionAllowed} from "@/features/ai-tutor/visionAttachment";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -11,6 +12,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 export default function UnifiedTutorPreviewPage() {
+  if (localMemoryAllowed({nodeEnv:process.env.NODE_ENV,vercel:process.env.VERCEL,enabled:process.env.AYO_LOCAL_MEMORY_ENABLED,url:process.env.AYO_LOCAL_SUPABASE_URL})) return <UnifiedTutorWorkspace localMemoryEnabled />;
   if (!isUnifiedPreview(process.env.VERCEL_ENV, process.env.VERCEL_GIT_COMMIT_REF)) notFound();
   return <UnifiedTutorWorkspace visionEnabled={visionAllowed({environment:process.env.VERCEL_ENV,branch:process.env.VERCEL_GIT_COMMIT_REF,enabled:process.env.AYO_VISION_ENABLED==="true",accessVerified:process.env.AYO_VISION_ACCESS_VERIFIED==="true",budgetApproved:process.env.AYO_VISION_BUDGET_APPROVED==="true"})} voiceEnabled={voicePreviewAllowed({environment:process.env.VERCEL_ENV,branch:process.env.VERCEL_GIT_COMMIT_REF,enabled:process.env.AYO_VOICE_ENABLED==="true",accessVerified:process.env.AYO_VOICE_ACCESS_VERIFIED==="true",budgetApproved:process.env.AYO_VOICE_BUDGET_APPROVED==="true"})} liveEnabled={unifiedLiveAllowed({
     environment: process.env.VERCEL_ENV,
