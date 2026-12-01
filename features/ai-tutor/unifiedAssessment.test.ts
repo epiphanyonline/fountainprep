@@ -24,3 +24,12 @@ describe("unified assessment evidence",()=>{
     expect(assessmentSummary({kind:"general",subject:"science"},[])).toEqual({available:0,attempted:0,correct:0,needsReview:0});
   });
 });
+
+ it("provides distinct foundation samples for the five additional languages",()=>{
+ for(const language of ["yoruba","igbo","hausa","mandarin","french"] as const){
+ const context={kind:"language",language,level:"foundation"} as const;
+ const questions=assessmentQuestions(context);
+ expect(questions).toHaveLength(2);
+ for(const question of questions){expect(gradePractice(context,question.id,question.correctId)?.evidence.correct).toBe(true);expect(gradePractice(spanish,question.id,question.correctId)).toBeNull();}
+ }
+ });
