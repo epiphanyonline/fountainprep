@@ -67,6 +67,8 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const localPilot = process.env.NODE_ENV === "development" && !process.env.VERCEL && process.env.AYO_LOCAL_MEMORY_ENABLED === "true" && ["http://localhost:54321","http://127.0.0.1:54321"].includes(process.env.AYO_LOCAL_SUPABASE_URL ?? "");
+  if (localPilot) return <html lang="en"><body>{children}</body></html>;
   return (
     <html lang="en">
       <head>
