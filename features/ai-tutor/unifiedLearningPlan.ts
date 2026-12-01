@@ -4,6 +4,16 @@ import { parseMemory, type LearnerMemory } from "./unifiedLearnerMemory";
 
 /** Curated preview topic map; not a comprehensive curriculum or proficiency model. */
 const TOPICS: Readonly<Record<string,string>> = {
+  "yoruba-foundation-1":"Yoruba: Morning greetings",
+  "yoruba-foundation-2":"Yoruba: Expressing thanks",
+  "igbo-foundation-1":"Igbo: Morning greetings",
+  "igbo-foundation-2":"Igbo: Expressing thanks",
+  "hausa-foundation-1":"Hausa: Morning greetings",
+  "hausa-foundation-2":"Hausa: Expressing thanks",
+  "mandarin-foundation-1":"Mandarin: Basic greetings",
+  "mandarin-foundation-2":"Mandarin: Expressing thanks",
+  "french-foundation-1":"French: Basic greetings",
+  "french-foundation-2":"French: Expressing thanks",
   "jm-d1":"Percentage increases","jm-p1":"Successive percentage changes","jm-r1":"Changing percentage bases",
   "je-d1":"First conditional sentences","je-p1":"Third conditional sentences","je-r1":"Unreal past conditions",
   "ir-d1":"Evidence and supported claims","ir-p1":"Identifying missing information","ir-r1":"Comparing facts in a passage",
