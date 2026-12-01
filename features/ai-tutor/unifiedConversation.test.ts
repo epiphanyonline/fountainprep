@@ -39,3 +39,10 @@ describe("unified tutor conversation contract", () => {
     expect(input).toEqual({context:{kind:"general",subject:"science"},mode:"teach",messages:message,topic:undefined});
   });
 });
+
+it("supports international learning without inferring learner location",()=>{
+ const input=validateUnifiedChat({context:{kind:"general",subject:"mathematics"},messages:message})!;
+ const prompt=buildUnifiedTutorPrompt(input);
+ expect(prompt).toContain("country, curriculum and educational level");
+ expect(prompt).toContain("Never infer location");
+});
