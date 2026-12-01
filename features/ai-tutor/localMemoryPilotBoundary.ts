@@ -21,7 +21,7 @@ export async function handleLocalMemoryPilot(request:Request,settings:Settings,a
   try{input=await readSmallJson(request);}catch{return reply(400,{error:"invalid_request"});}
   if(!input||typeof input!=="object"||Array.isArray(input))return reply(400,{error:"invalid_request"});
   const {email,password}=input as Record<string,unknown>;
-  if(typeof email!=="string"||email.length>120||! /^[a-z0-9._+-]+@example\.test$/i.test(email)||typeof password!=="string"||password.length<8||password.length>128)return reply(400,{error:"synthetic_credentials_required"});
+  if(typeof email!=="string"||email.length>120||! /^[a-z0-9._+-]+@example\.test$/i.test(email)||typeof password!=="string"||password.length<6||password.length>128)return reply(400,{error:"synthetic_credentials_required"});
   try{
     const result=await login(email.toLowerCase(),password);
     if(!result||!allowedUsers.includes(result.userId)||!result.enrolled||! /^[A-Za-z0-9._-]{1,8192}$/.test(result.token))return reply(403,{error:"pilot_login_denied"});
