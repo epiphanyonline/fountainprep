@@ -219,7 +219,7 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
           {plan.map((action,index)=><div key={action.kind+action.topic} className="mt-4 border-t border-slate-100 pt-3">
             <p className="text-sm font-semibold">{index+1}. {action.topic} · about {action.minutes} min</p>
             <p className="mt-1 text-sm text-slate-600">{action.reason}</p>
-            <button type="button" disabled={busy} onClick={()=>{setMode(action.mode);setDraft(action.prompt);setNotice("");setError("");document.getElementById("unified-message")?.focus();}} className="mt-2 text-sm font-semibold text-violet-700 underline">Prepare learning request</button>
+            <button type="button" disabled={busy} onClick={()=>{setMode(action.mode);setDraft(action.prompt);setNotice("");setError("");document.getElementById("unified-message")?.focus();}} className="mt-2 text-sm font-semibold text-violet-700 underline">{localMemoryEnabled ? "Prepare revision prompt (AI disabled)" : "Prepare learning request"}</button>
           </div>)}
         </section>
         <section className="mt-7 grid gap-3 sm:grid-cols-2">
