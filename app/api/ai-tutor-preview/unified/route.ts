@@ -1,4 +1,4 @@
-import { speechAccess } from "@/app/fountaintalk/speech/serverAccess";
+import { textPilotAccess } from "@/features/ai-tutor/textPilotAccess";
 import { handleUnifiedPreviewRequest, unifiedLiveAllowed } from "@/features/ai-tutor/unifiedPreviewBoundary";
 import { queryTutorGateway } from "@/features/ai-tutor/tutorGateway";
 export const runtime = "nodejs";
@@ -15,7 +15,7 @@ export async function POST(request: Request): Promise<Response> {
   if (unifiedLiveAllowed(settings)) {
     if(request.headers.get("origin")!==new URL(request.url).origin)return Response.json({error:"origin_not_allowed"},{status:403});
     try {
-      const {userId,db}=await speechAccess(request);
+      const {userId,db}=await textPilotAccess(request);
       return handleUnifiedPreviewRequest(request,settings,async(prompt,messages)=>{
         const {data,error}=await db.rpc("fountaintalk_reserve_speech_pilot",{p_user_id:userId});
         if(error||data!==true)throw Error("Quota unavailable");
