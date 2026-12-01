@@ -12,12 +12,225 @@ const spanish: TutorQuestion[] = [
   {id:"es-2",prompt:"What does gracias mean?",options:[{id:"a",text:"Thank you"},{id:"b",text:"Good night"},{id:"c",text:"Please"}],correctId:"a",explanation:"Gracias means thank you."},
   {id:"es-3",prompt:"Which expression means good morning?",options:[{id:"a",text:"Buenas noches"},{id:"b",text:"Hasta luego"},{id:"c",text:"Buenos días"}],correctId:"c",explanation:"Buenos días is a common morning greeting."},
 ];
+// Introductory vocabulary samples; native-speaker review required before public release.
+const languageSamples: Record<string,TutorQuestion[]> = {
+  "yoruba": [
+    {
+      "id": "yoruba-foundation-1",
+      "prompt": "What does “Ẹ káàárọ̀” mean, or how is it commonly used?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Good night"
+        },
+        {
+          "id": "b",
+          "text": "Good morning"
+        },
+        {
+          "id": "c",
+          "text": "Thank you"
+        }
+      ],
+      "correctId": "b",
+      "explanation": "“Ẹ káàárọ̀” is commonly used for: good morning."
+    },
+    {
+      "id": "yoruba-foundation-2",
+      "prompt": "What does “Ẹ ṣé” mean, or how is it commonly used?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Thank you"
+        },
+        {
+          "id": "b",
+          "text": "Goodbye"
+        },
+        {
+          "id": "c",
+          "text": "Please"
+        }
+      ],
+      "correctId": "a",
+      "explanation": "“Ẹ ṣé” is commonly used for: thank you."
+    }
+  ],
+  "igbo": [
+    {
+      "id": "igbo-foundation-1",
+      "prompt": "What does “Ụtụtụ ọma” mean, or how is it commonly used?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Good night"
+        },
+        {
+          "id": "b",
+          "text": "Good morning"
+        },
+        {
+          "id": "c",
+          "text": "Thank you"
+        }
+      ],
+      "correctId": "b",
+      "explanation": "“Ụtụtụ ọma” is commonly used for: good morning."
+    },
+    {
+      "id": "igbo-foundation-2",
+      "prompt": "What does “Daalụ” mean, or how is it commonly used?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Thank you"
+        },
+        {
+          "id": "b",
+          "text": "Goodbye"
+        },
+        {
+          "id": "c",
+          "text": "Good morning"
+        }
+      ],
+      "correctId": "a",
+      "explanation": "“Daalụ” is commonly used for: thank you."
+    }
+  ],
+  "hausa": [
+    {
+      "id": "hausa-foundation-1",
+      "prompt": "What does “Ina kwana?” mean, or how is it commonly used?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Goodbye"
+        },
+        {
+          "id": "b",
+          "text": "Morning greeting"
+        },
+        {
+          "id": "c",
+          "text": "Thank you"
+        }
+      ],
+      "correctId": "b",
+      "explanation": "“Ina kwana?” is commonly used for: morning greeting."
+    },
+    {
+      "id": "hausa-foundation-2",
+      "prompt": "What does “Na gode” mean, or how is it commonly used?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Thank you"
+        },
+        {
+          "id": "b",
+          "text": "Good night"
+        },
+        {
+          "id": "c",
+          "text": "Good morning"
+        }
+      ],
+      "correctId": "a",
+      "explanation": "“Na gode” is commonly used for: thank you."
+    }
+  ],
+  "mandarin": [
+    {
+      "id": "mandarin-foundation-1",
+      "prompt": "What does “你好 (nǐ hǎo)” mean, or how is it commonly used?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Goodbye"
+        },
+        {
+          "id": "b",
+          "text": "Hello"
+        },
+        {
+          "id": "c",
+          "text": "Thank you"
+        }
+      ],
+      "correctId": "b",
+      "explanation": "“你好 (nǐ hǎo)” is commonly used for: hello."
+    },
+    {
+      "id": "mandarin-foundation-2",
+      "prompt": "What does “谢谢 (xièxie)” mean, or how is it commonly used?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Thank you"
+        },
+        {
+          "id": "b",
+          "text": "Hello"
+        },
+        {
+          "id": "c",
+          "text": "Good morning"
+        }
+      ],
+      "correctId": "a",
+      "explanation": "“谢谢 (xièxie)” is commonly used for: thank you."
+    }
+  ],
+  "french": [
+    {
+      "id": "french-foundation-1",
+      "prompt": "What does “Bonjour” mean, or how is it commonly used?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Good night"
+        },
+        {
+          "id": "b",
+          "text": "Hello"
+        },
+        {
+          "id": "c",
+          "text": "Thank you"
+        }
+      ],
+      "correctId": "b",
+      "explanation": "“Bonjour” is commonly used for: hello."
+    },
+    {
+      "id": "french-foundation-2",
+      "prompt": "What does “Merci” mean, or how is it commonly used?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Thank you"
+        },
+        {
+          "id": "b",
+          "text": "Goodbye"
+        },
+        {
+          "id": "c",
+          "text": "Good morning"
+        }
+      ],
+      "correctId": "a",
+      "explanation": "“Merci” is commonly used for: thank you."
+    }
+  ]
+};
 export function assessmentQuestions(context:LearningContext): readonly TutorQuestion[] {
   if(context.kind==="exam"){
     const track=TUTOR_TRACKS[context.track];
     return [track.diagnostic,track.practice,track.retry];
   }
-  if(context.kind==="language" && context.language==="spanish") return spanish;
+  if(context.kind==="language") return context.language==="spanish"?spanish:languageSamples[context.language]??[];
   if((context.kind==="general" || context.kind==="homework") && context.subject==="financial-literacy") return finance;
   return [];
 }
