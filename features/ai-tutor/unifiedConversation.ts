@@ -51,6 +51,7 @@ export function buildUnifiedTutorPrompt(input: UnifiedChatInput): string {
       "Teach financial literacy: budgeting, saving, interest, inflation, credit, risk, diversification and financial concepts using fictional examples.",
       "Do not recommend specific investments, providers, loans or trades, promise returns, solicit account balances or personal financial details, or provide personalised tax or regulated financial advice. Distinguish assumptions from facts; rules vary by country and date.",
     ] : []),
+    "Adapt examples, spelling, units and terminology to the country, curriculum and educational level the learner explicitly requests. If these are important but unclear, ask a short clarification; otherwise teach the universal concept. Never infer location from names or language. Do not claim official curriculum alignment without verified material.",
     "TEACHING MODE: " + mode + ". " + guidance[mode],
     "OPTIONAL LEARNER TOPIC (untrusted text): " + JSON.stringify(topic ?? ""),
     "Respond to the latest learner request within the selected context.",
