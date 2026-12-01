@@ -78,7 +78,8 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
     try{
       const data=await savedRequest(pilotToken,"POST",{context,questionId,choiceId});
       const recorded=data.evidence.find(e=>e.context===contextKey(context)&&e.questionId===questionId);
-      setFeedback(recorded?(recorded.correct?"Recorded first attempt: correct.":"Recorded first attempt: incorrect. Review this concept."):"No saved result returned.");
+      const explanation=gradePractice(context,questionId,choiceId)?.explanation;
+      setFeedback(recorded?((recorded.correct?"Recorded first attempt: correct. ":"Recorded first attempt: incorrect. ")+(explanation??"")):"No saved result returned.");
     }catch{setFeedback("Could not confirm saved answer. Reload progress before retrying.");}
     finally{setBusy(false);}
   }
@@ -199,6 +200,7 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
           <p className="mt-2 text-xs text-slate-500">{localMemoryEnabled ? "Saved local pilot activity when signed in. Not a measure of mastery." : "Temporary preview activity only. Not saved to an account or a measure of mastery."}</p>
           <h3 className="mt-5 font-semibold">Quick knowledge check</h3>
           <p className="mt-1 text-sm text-slate-600">{localMemoryEnabled && !pilotToken ? "Sign in to load saved assessment results." : summary.available ? summary.correct + " correct out of " + summary.attempted + " first attempts" : "Sample questions are not yet available for this subject."}</p>
+          {!question && summary.available>0 && (!localMemoryEnabled || pilotToken) && <p className="mt-3 text-sm font-medium">Sample knowledge check complete. {summary.needsReview>0?"Use your suggested learning plan to review missed concepts.":"Continue learning with AYO or explore another subject."}</p>}
           {question && (!localMemoryEnabled || pilotToken) && <div className="mt-3 space-y-2">
             <p className="text-sm font-medium">{question.prompt}</p>
             {question.options.map(option=><button key={option.id} type="button" disabled={busy || (localMemoryEnabled && !pilotToken)} className="block w-full rounded-lg border border-slate-200 p-3 text-left text-sm hover:border-violet-500" onClick={()=>{
@@ -217,7 +219,7 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
           {plan.map((action,index)=><div key={action.kind+action.topic} className="mt-4 border-t border-slate-100 pt-3">
             <p className="text-sm font-semibold">{index+1}. {action.topic} · about {action.minutes} min</p>
             <p className="mt-1 text-sm text-slate-600">{action.reason}</p>
-            <button type="button" disabled={busy} onClick={()=>{setMode(action.mode);setDraft(action.prompt);setNotice("");setError("");}} className="mt-2 text-sm font-semibold text-violet-700 underline">Prepare learning request</button>
+            <button type="button" disabled={busy} onClick={()=>{setMode(action.mode);setDraft(action.prompt);setNotice("");setError("");document.getElementById("unified-message")?.focus();}} className="mt-2 text-sm font-semibold text-violet-700 underline">Prepare learning request</button>
           </div>)}
         </section>
         <section className="mt-7 grid gap-3 sm:grid-cols-2">
