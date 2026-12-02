@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import AcademyAccessPanel from '@/features/ai-tutor/AcademyAccessPanel'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '../../lib/supabase'
@@ -158,6 +159,7 @@ export default function LearnerDashboardPage() {
 
         {learner ? (
           <>
+            <AcademyAccessPanel key={learner.id} studentId={learner.id} />
             <section className="summary-grid">
               <article className="summary-card">
                 <span>Language</span>
