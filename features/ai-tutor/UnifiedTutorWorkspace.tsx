@@ -225,6 +225,8 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
           </div>)}
         </section>
         <section className="mt-7 grid gap-3 sm:grid-cols-2">
+          <Link href="/professional-education" className="rounded-2xl border border-slate-200 bg-white p-5 hover:border-violet-300"><strong>Professional Education</strong><p className="mt-1 text-sm text-slate-600">Explore free job-role lessons and workplace exercises.</p></Link>
+          <Link href="/interview-centre" className="rounded-2xl border border-slate-200 bg-white p-5 hover:border-violet-300"><strong>Practise a mock interview</strong><p className="mt-1 text-sm text-slate-600">Prepare for role-specific interviews.</p></Link>
           <Link href="/subjects" className="rounded-2xl border border-slate-200 bg-white p-5 hover:border-violet-300"><strong>Learn with a human tutor</strong><p className="mt-1 text-sm text-slate-600">Explore existing live one-to-one lessons.</p></Link>
           <Link href="/financial-education" className="rounded-2xl border border-slate-200 bg-white p-5 hover:border-violet-300"><strong>Financial Literacy Academy</strong><p className="mt-1 text-sm text-slate-600">Explore the existing financial education pathway.</p></Link>
         </section>
