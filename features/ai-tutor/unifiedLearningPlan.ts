@@ -4,6 +4,8 @@ import { parseMemory, type LearnerMemory } from "./unifiedLearnerMemory";
 
 /** Curated preview topic map; not a comprehensive curriculum or proficiency model. */
 const TOPICS: Readonly<Record<string,string>> = {
+  "pro-finance":"Budget variance analysis","pro-data":"Data quality and unique keys","pro-compliance":"Risk-based verification","pro-marketing":"Campaign click-through rates",
+  "pro-project":"Milestone recovery","pro-business":"Testable acceptance criteria","pro-service":"Complaint resolution","pro-ai":"AI evidence verification","pro-software":"Safe defect investigation","pro-admin":"Workplace prioritisation",
   "yoruba-foundation-1":"Yoruba: Morning greetings",
   "yoruba-foundation-2":"Yoruba: Expressing thanks",
   "igbo-foundation-1":"Igbo: Morning greetings",
