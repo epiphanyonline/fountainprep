@@ -17,7 +17,7 @@ export async function POST(request: Request): Promise<Response> {
     try {
       const {userId,db}=await textPilotAccess(request);
       return handleUnifiedPreviewRequest(request,settings,async(prompt,messages)=>{
-        const {data,error}=await db.rpc("fountaintalk_reserve_speech_pilot",{p_user_id:userId});
+        const {data,error}=await db.rpc("ayo_reserve_pilot_usage",{p_user_id:userId,p_feature:"text"});
         if(error||data!==true)throw Error("Quota unavailable");
         return queryTutorGateway(prompt,messages);
       });
