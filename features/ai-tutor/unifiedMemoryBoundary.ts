@@ -26,10 +26,11 @@ export async function readSmallJson(request:Request):Promise<unknown>{
   }finally{reader.releaseLock();}
 }
 /** Local synthetic accounts only. No browser-supplied identity, score, or enrollment. */
-export async function handleMemoryRequest(request:Request,settings:Settings,makeStore:()=>PilotStore,allowedUsers:readonly string[]):Promise<Response>{
-  if(!localMemoryAllowed(settings))return reply(404,{error:"not_found"});
+export async function handleMemoryRequest(request:Request,settings:Settings,makeStore:()=>PilotStore,allowedUsers:readonly string[],hosted?:{environment?:string;branch?:string;enabled?:string}):Promise<Response>{
+  const hostedAllowed=hosted?.environment==="preview"&&hosted.branch==="feature/unified-ai-tutor"&&hosted.enabled==="true";
+  if(!hostedAllowed&&!localMemoryAllowed(settings))return reply(404,{error:"not_found"});
   const url=new URL(request.url);
-  if(url.protocol!=="http:"||!["localhost","127.0.0.1"].includes(url.hostname))return reply(404,{error:"not_found"});
+  if(hostedAllowed ? url.protocol!=="https:" : (url.protocol!=="http:"||!["localhost","127.0.0.1"].includes(url.hostname)))return reply(404,{error:"not_found"});
   if(!["GET","POST","DELETE"].includes(request.method))return reply(405,{error:"method_not_allowed"});
   if(request.method!=="GET"&&request.headers.get("origin")!==url.origin)return reply(403,{error:"origin_not_allowed"});
   const token=request.headers.get("authorization")?.match(/^Bearer ([A-Za-z0-9._-]{1,8192})$/i)?.[1];
