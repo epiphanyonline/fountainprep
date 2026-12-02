@@ -1,3 +1,6 @@
+import { assessmentTeachingContext } from "@/features/ai-tutor/assessmentTeachingContext";
+import { buildSnapshot } from "@/features/ai-tutor/unifiedMemoryPersistence";
+import { contextKey } from "@/features/ai-tutor/learningContext";
 import { textPilotAccess } from "@/features/ai-tutor/textPilotAccess";
 import { handleUnifiedPreviewRequest, unifiedLiveAllowed } from "@/features/ai-tutor/unifiedPreviewBoundary";
 import { queryTutorGateway } from "@/features/ai-tutor/tutorGateway";
@@ -20,6 +23,13 @@ export async function POST(request: Request): Promise<Response> {
         const {data,error}=await db.rpc("ayo_reserve_pilot_usage",{p_user_id:userId,p_feature:"text"});
         if(error||data!==true)throw Error("Quota unavailable");
         return queryTutorGateway(prompt,messages);
+      },async input=>{
+        if(process.env.AYO_HOSTED_MEMORY_ENABLED!=="true")return "";
+        const {data:enrollment,error}=await db.from("ayo_memory_pilot_enrollment").select("enrollment_id").eq("user_id",userId).maybeSingle();
+        if(error||!enrollment)return "";
+        const {data:attempts,error:attemptError}=await db.from("ayo_memory_pilot_attempt").select("context_key,question_id,correct").eq("user_id",userId).eq("enrollment_id",enrollment.enrollment_id).eq("context_key",contextKey(input.context)).limit(100);
+        if(attemptError)return "";
+        return assessmentTeachingContext(input.context,buildSnapshot(attempts??[],[]).evidence);
       });
     }catch{return Response.json({error:"not_authorised"},{status:403,headers:{"Cache-Control":"no-store"}});}
   }
