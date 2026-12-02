@@ -7,7 +7,7 @@ export async function POST(request:Request){
  const key=process.env.OPENAI_API_KEY;
  return handleTranscription(request,settings,async req=>{
   const {userId,db}=await speechAccess(req);
-  const {data,error}=await db.rpc("fountaintalk_reserve_speech_pilot",{p_user_id:userId});
+  const {data,error}=await db.rpc("ayo_reserve_pilot_usage",{p_user_id:userId,p_feature:"voice"});
   return !error&&data===true;
  },key?async(audio,mime,locale)=>{
   const extension=({"audio/webm":"webm","audio/ogg":"ogg","audio/mp4":"mp4","audio/wav":"wav"} as Record<string,string>)[mime];
