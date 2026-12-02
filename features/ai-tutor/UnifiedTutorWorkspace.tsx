@@ -1,6 +1,6 @@
 "use client";
 import {learningProgress} from "./learningProgress";
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import {supabase} from "@/app/lib/supabase";
 import AttachmentPreview from "./AttachmentPreview";
@@ -35,7 +35,9 @@ function starter(context: LearningContext) {
   if (context.kind === "homework") return "Show me how to approach a " + label(context).toLowerCase() + " homework problem step by step.";
   return "Teach me a beginner-friendly concept in " + label(context).toLowerCase() + ".";
 }
-export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnabled = false, visionEnabled = false, localMemoryEnabled = false }: { liveEnabled?: boolean; voiceEnabled?: boolean; visionEnabled?: boolean; localMemoryEnabled?: boolean }) {
+export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnabled = false, visionEnabled = false, localMemoryEnabled = false, hostedMemoryEnabled = false }: { liveEnabled?: boolean; voiceEnabled?: boolean; visionEnabled?: boolean; localMemoryEnabled?: boolean; hostedMemoryEnabled?: boolean }) {
+  const savedMode=localMemoryEnabled||hostedMemoryEnabled;
+  const generation=useRef(0);
   const [pilotToken,setPilotToken]=useState("");
   const [pilotEmail,setPilotEmail]=useState("");
   const [pilotPassword,setPilotPassword]=useState("");
@@ -51,17 +53,26 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  useEffect(()=>{if(!hostedMemoryEnabled)return;const {data:{subscription}}=supabase.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT"||event==="SIGNED_IN"){generation.current++;setPilotToken("");setMemory(emptyMemory());setEvidence([]);setHistory([]);setFeedback("");setDraft("");}});return ()=>{generation.current++;subscription.unsubscribe();};},[hostedMemoryEnabled]);
   function clearPilot(){
+    generation.current++;
     setPilotToken("");setMemory(emptyMemory());setEvidence([]);setFeedback("");setHistory([]);setDraft("");setPilotPassword("");
   }
   async function savedRequest(token:string,method="GET",body?:object){
+    const version=generation.current;
     const response=await fetch("/api/ai-tutor-preview/memory",{method,cache:"no-store",credentials:"omit",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});
+    if(version!==generation.current)throw Error("Session changed");
     if([401,403,409].includes(response.status))clearPilot();
     if(!response.ok)throw Error("Memory request failed");
     const data=await response.json();
     if(data.status!=="saved_progress"||!Array.isArray(data.evidence)||!Array.isArray(data.memory?.entries))throw Error("Invalid snapshot");
+    if(version!==generation.current)throw Error("Session changed");
     setMemory(data.memory);setEvidence(data.evidence);
     return data as import("./unifiedMemoryPersistence").MemorySnapshot;
+  }
+  async function loadHosted(){
+    if(busy)return;setBusy(true);setPilotStatus("");clearPilot();
+    try{const token=(await supabase.auth.getSession()).data.session?.access_token;if(!token)throw Error("Sign in required");await savedRequest(token);setPilotToken(token);setPilotStatus("Saved learning progress loaded.");}catch{clearPilot();setPilotStatus("Sign in with an authorised, enrolled Fountain Prep account to load progress.");}finally{setBusy(false);}
   }
   async function pilotLogin(){
     if(busy)return;
@@ -78,7 +89,9 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
     if(busy||!pilotToken)return;
     setBusy(true);setFeedback("");
     try{
-      const data=await savedRequest(pilotToken,"POST",{context,questionId,choiceId});
+      const token=hostedMemoryEnabled?(await supabase.auth.getSession()).data.session?.access_token:pilotToken;
+      if(!token)throw Error("Session expired");
+      const data=await savedRequest(token,"POST",{context,questionId,choiceId});
       const recorded=data.evidence.find(e=>e.context===contextKey(context)&&e.questionId===questionId);
       const explanation=gradePractice(context,questionId,choiceId)?.explanation;
       setFeedback(recorded?((recorded.correct?"Recorded first attempt: correct. ":"Recorded first attempt: incorrect. ")+(explanation??"")):"No saved result returned.");
@@ -138,6 +151,7 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
           <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-slate-600 sm:text-base">One learning companion for your exams, languages, homework and everyday curiosity.</p>
         </section>
         {liveEnabled && !localMemoryEnabled && <LearnerUsagePanel/>}
+        {hostedMemoryEnabled && <section className="mb-5 rounded-2xl border border-violet-200 bg-white p-5"><h2 className="font-semibold">Saved learning progress</h2><p className="text-sm">Use your existing authorised Fountain Prep account. Participation requires prior enrolment.</p><button disabled={busy} onClick={()=>void loadHosted()} className="mt-3 rounded bg-violet-700 p-2 text-white">Load or refresh saved progress</button><p role="status" className="mt-2 text-sm">{pilotStatus}</p></section>}
         {localMemoryEnabled && <section className="mb-5 rounded-2xl border border-violet-200 bg-white p-5">
           <h2 className="font-semibold">Local saved learning progress</h2>
           {!pilotToken ? <form onSubmit={e=>{e.preventDefault();void pilotLogin();}} className="mt-3 space-y-3">
@@ -200,25 +214,25 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
         <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5">
           <h2 className="font-semibold">Your learning activity</h2>
           <p className="mt-2 text-sm text-slate-600">{label(context)} · {activity?.sessions ?? 0} completed AI exchanges · {activity?.help ?? 0} requests for simpler explanations</p>
-          <p className="mt-2 text-xs text-slate-500">{localMemoryEnabled ? "Saved local pilot activity when signed in. Not a measure of mastery." : "Temporary preview activity only. Not saved to an account or a measure of mastery."}</p>
+          <p className="mt-2 text-xs text-slate-500">{hostedMemoryEnabled ? "Saved hosted pilot activity when loaded. Not a measure of mastery." : localMemoryEnabled ? "Saved local pilot activity when signed in. Not a measure of mastery." : "Temporary preview activity only. Not saved to an account or a measure of mastery."}</p>
           <h3 className="mt-5 font-semibold">Quick knowledge check</h3>
-          <p className="mt-1 text-sm text-slate-600">{localMemoryEnabled && !pilotToken ? "Sign in to load saved assessment results." : summary.available ? summary.correct + " correct out of " + summary.attempted + " first attempts" : "Sample questions are not yet available for this subject."}</p>
-          {!question && summary.available>0 && (!localMemoryEnabled || pilotToken) && <p className="mt-3 text-sm font-medium">Sample knowledge check complete. {summary.needsReview>0?"Use your suggested learning plan to review missed concepts.":"Continue learning with AYO or explore another subject."}</p>}
-          {question && (!localMemoryEnabled || pilotToken) && <div className="mt-3 space-y-2">
+          <p className="mt-1 text-sm text-slate-600">{savedMode && !pilotToken ? "Sign in to load saved assessment results." : summary.available ? summary.correct + " correct out of " + summary.attempted + " first attempts" : "Sample questions are not yet available for this subject."}</p>
+          {!question && summary.available>0 && (!savedMode || pilotToken) && <p className="mt-3 text-sm font-medium">Sample knowledge check complete. {summary.needsReview>0?"Use your suggested learning plan to review missed concepts.":"Continue learning with AYO or explore another subject."}</p>}
+          {question && (!savedMode || pilotToken) && <div className="mt-3 space-y-2">
             <p className="text-sm font-medium">{question.prompt}</p>
-            {question.options.map(option=><button key={option.id} type="button" disabled={busy || (localMemoryEnabled && !pilotToken)} className="block w-full rounded-lg border border-slate-200 p-3 text-left text-sm hover:border-violet-500" onClick={()=>{
-              if(localMemoryEnabled){void answerSaved(question.id,option.id);return;}
+            {question.options.map(option=><button key={option.id} type="button" disabled={busy || (savedMode && !pilotToken)} className="block w-full rounded-lg border border-slate-200 p-3 text-left text-sm hover:border-violet-500" onClick={()=>{
+              if(savedMode){void answerSaved(question.id,option.id);return;}
               const result=gradePractice(context,question.id,option.id);
               if(result){setEvidence(previous=>addEvidence(previous,result.evidence));setFeedback((result.evidence.correct?"Correct. ":"Not quite. ")+result.explanation);}
             }}>{option.text}</button>)}
           </div>}
           {feedback && <p role="status" className="mt-3 text-sm text-violet-900">{feedback}</p>}
           <p className="mt-3 text-xs text-slate-500">Original low-stakes sample questions, not official exams or proficiency scores.</p>
-          {!localMemoryEnabled && <button type="button" disabled={busy} onClick={()=>{setMemory(emptyMemory());setEvidence([]);setFeedback("");}} className="mt-3 text-sm text-violet-700 underline">Clear preview activity</button>}
+          {!savedMode && <button type="button" disabled={busy} onClick={()=>{setMemory(emptyMemory());setEvidence([]);setFeedback("");}} className="mt-3 text-sm text-violet-700 underline">Clear preview activity</button>}
         </section>
         <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5">
           <h2 className="font-semibold">Your suggested learning plan</h2>
-          <p className="mt-1 text-xs text-slate-500">{localMemoryEnabled ? "Based on saved local sample activity. Not a validated proficiency assessment." : "Based on temporary sample activity. Not a validated proficiency assessment."}</p>
+          <p className="mt-1 text-xs text-slate-500">{hostedMemoryEnabled ? "Based on saved hosted sample activity. Not a validated proficiency assessment." : localMemoryEnabled ? "Based on saved local sample activity. Not a validated proficiency assessment." : "Based on temporary sample activity. Not a validated proficiency assessment."}</p>
           {plan.map((action,index)=><div key={action.kind+action.topic} className="mt-4 border-t border-slate-100 pt-3">
             <p className="text-sm font-semibold">{index+1}. {action.topic} · about {action.minutes} min</p>
             <p className="mt-1 text-sm text-slate-600">{action.reason}</p>
@@ -228,7 +242,7 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
         <section className="mt-7 grid gap-3 sm:grid-cols-2">
           <section className="rounded-2xl border border-slate-200 bg-white p-5">
             <h2 className="font-semibold">Your learning overview</h2>
-            <p className="mt-1 text-xs text-slate-500">{localMemoryEnabled?"Local pilot assessment records":"Current session only — not saved to your account"}</p>
+            <p className="mt-1 text-xs text-slate-500">{hostedMemoryEnabled?"Hosted pilot assessment records":localMemoryEnabled?"Local pilot assessment records":"Current session only — not saved to your account"}</p>
             {learningProgress({memory,evidence,activityWindowLimited:false}).filter(row=>row.attempted>0||row.exchanges>0).map(row=><div key={row.key} className="mt-3 border-t pt-2 text-sm"><strong>{label(row.context)}</strong><p>{row.correct} correct · {row.attempted} of {row.available} sample questions attempted · {row.exchanges} AI exchanges</p></div>)}
             {!evidence.length&&!memory.entries.length&&<p className="mt-2 text-sm">Complete a knowledge check to see your progress here.</p>}
           </section>
