@@ -225,6 +225,7 @@ const languageSamples: Record<string,TutorQuestion[]> = {
     }
   ]
 };
+const professionalSamples: TutorQuestion[] = [{"id":"pro-finance","prompt":"Actual expenditure is £12,500 against a £10,000 budget. What is the variance?","options":[{"id":"a","text":"£2,500 adverse"},{"id":"b","text":"£2,500 favourable"},{"id":"c","text":"£12,500 adverse"}],"correctId":"a","explanation":"Actual expenditure exceeds budget by £2,500."},{"id":"pro-data","prompt":"What should you do before deleting duplicate order IDs?","options":[{"id":"a","text":"Investigate the intended unique key and source records"},{"id":"b","text":"Delete every repeated row"},{"id":"c","text":"Ignore all duplicates"}],"correctId":"a","explanation":"Repeated keys may reflect valid line items or data errors."},{"id":"pro-compliance","prompt":"A customer has incomplete verification documents. What is appropriate?","options":[{"id":"a","text":"Follow approved verification and escalation procedures"},{"id":"b","text":"Bypass verification"},{"id":"c","text":"Invent missing information"}],"correctId":"a","explanation":"Follow applicable procedures and document missing evidence."},{"id":"pro-marketing","prompt":"50 clicks from 1,000 impressions gives what CTR?","options":[{"id":"a","text":"5%"},{"id":"b","text":"50%"},{"id":"c","text":"0.5%"}],"correctId":"a","explanation":"50 divided by 1,000 multiplied by 100 equals 5%."}];
 export function assessmentQuestions(context:LearningContext): readonly TutorQuestion[] {
   if(context.kind==="exam"){
     const track=TUTOR_TRACKS[context.track];
@@ -232,6 +233,7 @@ export function assessmentQuestions(context:LearningContext): readonly TutorQues
   }
   if(context.kind==="language") return context.language==="spanish"?spanish:languageSamples[context.language]??[];
   if((context.kind==="general" || context.kind==="homework") && context.subject==="financial-literacy") return finance;
+  if((context.kind==="general" || context.kind==="homework") && context.subject==="professional-education") return professionalSamples;
   return [];
 }
 export type AssessmentEvidence = { context:string; questionId:string; correct:boolean };
