@@ -1,4 +1,5 @@
 "use client";
+import {learningProgress} from "./learningProgress";
 import { useState } from "react";
 import Link from "next/link";
 import {supabase} from "@/app/lib/supabase";
@@ -225,6 +226,12 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
           </div>)}
         </section>
         <section className="mt-7 grid gap-3 sm:grid-cols-2">
+          <section className="rounded-2xl border border-slate-200 bg-white p-5">
+            <h2 className="font-semibold">Your learning overview</h2>
+            <p className="mt-1 text-xs text-slate-500">{localMemoryEnabled?"Local pilot assessment records":"Current session only — not saved to your account"}</p>
+            {learningProgress({memory,evidence,activityWindowLimited:false}).filter(row=>row.attempted>0||row.exchanges>0).map(row=><div key={row.key} className="mt-3 border-t pt-2 text-sm"><strong>{label(row.context)}</strong><p>{row.correct} correct · {row.attempted} of {row.available} sample questions attempted · {row.exchanges} AI exchanges</p></div>)}
+            {!evidence.length&&!memory.entries.length&&<p className="mt-2 text-sm">Complete a knowledge check to see your progress here.</p>}
+          </section>
           <Link href="/professional-education" className="rounded-2xl border border-slate-200 bg-white p-5 hover:border-violet-300"><strong>Professional Education</strong><p className="mt-1 text-sm text-slate-600">Explore free job-role lessons and workplace exercises.</p></Link>
           <Link href="/interview-centre" className="rounded-2xl border border-slate-200 bg-white p-5 hover:border-violet-300"><strong>Practise a mock interview</strong><p className="mt-1 text-sm text-slate-600">Prepare for role-specific interviews.</p></Link>
           <Link href="/subjects" className="rounded-2xl border border-slate-200 bg-white p-5 hover:border-violet-300"><strong>Learn with a human tutor</strong><p className="mt-1 text-sm text-slate-600">Explore existing live one-to-one lessons.</p></Link>
