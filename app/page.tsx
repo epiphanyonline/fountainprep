@@ -131,6 +131,7 @@ export default function HomePage() {
       <ChooseLearningMode />
       <LiveTutorPaths />
       <SelfPacedAcademies />
+      <section className="mx-auto max-w-6xl px-6 py-12"><div className="rounded-3xl bg-purple-950 p-8 text-white sm:p-12"><p className="text-sm font-semibold uppercase tracking-widest text-purple-200">Professional Education</p><h2 className="mt-3 text-3xl font-bold">Prepare for your next career opportunity.</h2><p className="mt-3 max-w-2xl text-purple-100">Explore career pathways and practise job interviews for free. No account required.</p><a href="/professional-education" className="mt-6 inline-block rounded-xl bg-white px-5 py-3 font-semibold text-purple-900">Explore Career Academy →</a></div></section>
       <WhyParentsChoose />
       <LearningJourney />
       <Countries />
