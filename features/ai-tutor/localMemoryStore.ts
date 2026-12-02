@@ -11,9 +11,15 @@ const opts={auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl
 /** Instantiate only inside a local server request. Never use the live app's Supabase keys. */
 export function createLocalMemoryStore(settings:Settings):PilotStore{
   if(!localMemoryAllowed(settings)||!settings.url||!settings.anonKey||!settings.serviceKey)throw Error("Local memory disabled");
-  const url=settings.url, anon=settings.anonKey;
+  return createMemoryStore(settings.url,settings.anonKey,settings.serviceKey);
+}
+export function createHostedMemoryStore(settings:{environment?:string;branch?:string;enabled?:string;url?:string;anonKey?:string;serviceKey?:string}):PilotStore{
+  if(settings.environment!=="preview"||settings.branch!=="feature/unified-ai-tutor"||settings.enabled!=="true"||settings.url!=="https://cxuizqygogdzhcehhbmc.supabase.co"||!settings.anonKey||!settings.serviceKey)throw Error("Hosted memory disabled");
+  return createMemoryStore(settings.url,settings.anonKey,settings.serviceKey);
+}
+function createMemoryStore(url:string,anon:string,serviceKey:string):PilotStore{
   const auth=createClient(url,anon,opts);
-  const service=createClient(url,settings.serviceKey,opts);
+  const service=createClient(url,serviceKey,opts);
   let owner:string|null=null;
   let reader:SupabaseClient|null=null;
   function own(userId:string):SupabaseClient{
