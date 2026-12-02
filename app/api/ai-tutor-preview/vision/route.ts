@@ -12,7 +12,7 @@ export async function POST(request:Request){
  budgetApproved:process.env.AYO_VISION_BUDGET_APPROVED==="true"
  },async()=>{access=await speechAccess(request);return true;},async()=>{
  if(!access)return false;
- const {data,error}=await access.db.rpc("fountaintalk_reserve_speech_pilot",{p_user_id:access.userId});
+ const {data,error}=await access.db.rpc("ayo_reserve_pilot_usage",{p_user_id:access.userId,p_feature:"vision"});
  return !error&&data===true;
  },queryVisionGateway);
 }
