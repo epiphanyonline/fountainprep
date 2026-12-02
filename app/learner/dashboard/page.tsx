@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import ProfessionalProjectPanel from '@/features/ai-tutor/ProfessionalProjectPanel'
 import AcademyAccessPanel from '@/features/ai-tutor/AcademyAccessPanel'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
@@ -160,6 +161,7 @@ export default function LearnerDashboardPage() {
         {learner ? (
           <>
             <AcademyAccessPanel key={learner.id} studentId={learner.id} />
+            <ProfessionalProjectPanel key={'project-'+learner.id} studentId={learner.id} />
             <section className="summary-grid">
               <article className="summary-card">
                 <span>Language</span>
