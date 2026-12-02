@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import {professionalCurriculum} from "@/features/ai-tutor/professionalCurriculum";
+import {professionalCurriculum,professionalLessons} from "@/features/ai-tutor/professionalCurriculum";
 
 export default function ProfessionalEducation() {
   return <main className="min-h-screen bg-slate-50 text-slate-900">
@@ -12,7 +12,7 @@ export default function ProfessionalEducation() {
       <Link href="/interview-centre" className="mt-7 inline-block rounded-xl bg-white px-6 py-3 font-semibold text-purple-900">Start a free mock interview →</Link>
     </div></section>
     <section className="mx-auto max-w-5xl px-6 py-12"><h2 className="text-2xl font-bold">Explore career pathways</h2><p className="mt-2 text-slate-600">Start with a free workplace exercise, then practise role-specific interview questions. Full courses are in development.</p>
-      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{professionalCurriculum.map(role=><article key={role.id} className="rounded-2xl border border-slate-200 bg-white p-5"><h3 className="font-bold">{role.title}</h3><p className="mt-2 text-sm font-semibold">{role.topic}</p><p className="mt-2 text-sm">{role.scenario}</p><details className="mt-3 text-sm"><summary className="cursor-pointer font-semibold">Review suggested approach</summary><p className="mt-2">{role.guidance}</p></details><Link href={"/interview-centre?role="+role.interviewIndex} className="mt-4 inline-block text-sm font-semibold text-purple-700">Practise interview →</Link></article>)}</div>
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{professionalCurriculum.map(role=><article key={role.id} className="rounded-2xl border border-slate-200 bg-white p-5"><h3 className="font-bold">{role.title}</h3><p className="mt-2 text-sm font-semibold">{professionalLessons[role.interviewIndex].jobTitle}</p><details className="mt-3 text-sm"><summary className="cursor-pointer font-semibold">Foundation lesson</summary><p className="mt-2">{professionalLessons[role.interviewIndex].lesson}</p><p className="mt-2 font-medium">Practice: {professionalLessons[role.interviewIndex].exercise}</p></details><p className="mt-2 text-sm font-semibold">{role.topic}</p><p className="mt-2 text-sm">{role.scenario}</p><details className="mt-3 text-sm"><summary className="cursor-pointer font-semibold">Review suggested approach</summary><p className="mt-2">{role.guidance}</p></details><Link href={"/interview-centre?role="+role.interviewIndex} className="mt-4 inline-block text-sm font-semibold text-purple-700">Practise interview →</Link></article>)}</div>
     </section>
   </main>;
 }
