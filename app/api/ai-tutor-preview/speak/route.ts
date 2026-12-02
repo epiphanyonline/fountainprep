@@ -20,7 +20,7 @@ export async function POST(request:Request){
  const key=plan.provider==="orinode"?process.env.ORINODE_API_KEY:process.env.AZURE_SPEECH_KEY;
  const region=process.env.AZURE_SPEECH_REGION;
  if(!key||(plan.provider==="azure"&&(!region||!/^[a-z0-9]+$/.test(region))))return fail(503);
- const {data,error}=await db.rpc("fountaintalk_reserve_speech_pilot",{p_user_id:userId});
+ const {data,error}=await db.rpc("ayo_reserve_pilot_usage",{p_user_id:userId,p_feature:"voice"});
  if(error)return fail(503);if(data!==true)return fail(429);
  let bytes:Uint8Array;
  if(plan.provider==="orinode"){
