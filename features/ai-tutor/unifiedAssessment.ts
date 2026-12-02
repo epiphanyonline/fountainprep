@@ -225,7 +225,208 @@ const languageSamples: Record<string,TutorQuestion[]> = {
     }
   ]
 };
-const professionalSamples: TutorQuestion[] = [{"id":"pro-finance","prompt":"Actual expenditure is £12,500 against a £10,000 budget. What is the variance?","options":[{"id":"a","text":"£2,500 adverse"},{"id":"b","text":"£2,500 favourable"},{"id":"c","text":"£12,500 adverse"}],"correctId":"a","explanation":"Actual expenditure exceeds budget by £2,500."},{"id":"pro-data","prompt":"What should you do before deleting duplicate order IDs?","options":[{"id":"a","text":"Investigate the intended unique key and source records"},{"id":"b","text":"Delete every repeated row"},{"id":"c","text":"Ignore all duplicates"}],"correctId":"a","explanation":"Repeated keys may reflect valid line items or data errors."},{"id":"pro-compliance","prompt":"A customer has incomplete verification documents. What is appropriate?","options":[{"id":"a","text":"Follow approved verification and escalation procedures"},{"id":"b","text":"Bypass verification"},{"id":"c","text":"Invent missing information"}],"correctId":"a","explanation":"Follow applicable procedures and document missing evidence."},{"id":"pro-marketing","prompt":"50 clicks from 1,000 impressions gives what CTR?","options":[{"id":"a","text":"5%"},{"id":"b","text":"50%"},{"id":"c","text":"0.5%"}],"correctId":"a","explanation":"50 divided by 1,000 multiplied by 100 equals 5%."}];
+const professionalSamples: TutorQuestion[] = [
+  {
+    "id": "pro-finance",
+    "prompt": "Actual expenditure is £12,500 against a £10,000 budget. What is the variance?",
+    "options": [
+      {
+        "id": "a",
+        "text": "£2,500 adverse"
+      },
+      {
+        "id": "b",
+        "text": "£2,500 favourable"
+      },
+      {
+        "id": "c",
+        "text": "£12,500 adverse"
+      }
+    ],
+    "correctId": "a",
+    "explanation": "Actual expenditure exceeds budget by £2,500."
+  },
+  {
+    "id": "pro-data",
+    "prompt": "What should you do before deleting duplicate order IDs?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Delete every repeated row"
+      },
+      {
+        "id": "b",
+        "text": "Investigate the intended unique key and source records"
+      },
+      {
+        "id": "c",
+        "text": "Ignore all duplicates"
+      }
+    ],
+    "correctId": "b",
+    "explanation": "Repeated keys may reflect valid line items or data errors."
+  },
+  {
+    "id": "pro-compliance",
+    "prompt": "A customer has incomplete verification documents. What is appropriate?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Invent missing information"
+      },
+      {
+        "id": "b",
+        "text": "Bypass verification"
+      },
+      {
+        "id": "c",
+        "text": "Follow approved verification and escalation procedures"
+      }
+    ],
+    "correctId": "c",
+    "explanation": "Follow applicable procedures and document missing evidence."
+  },
+  {
+    "id": "pro-marketing",
+    "prompt": "50 clicks from 1,000 impressions gives what CTR?",
+    "options": [
+      {
+        "id": "a",
+        "text": "5%"
+      },
+      {
+        "id": "b",
+        "text": "50%"
+      },
+      {
+        "id": "c",
+        "text": "0.5%"
+      }
+    ],
+    "correctId": "a",
+    "explanation": "50 divided by 1,000 multiplied by 100 equals 5%."
+  },
+  {
+    "id": "pro-project",
+    "prompt": "A milestone is delayed. What should the coordinator do first?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Hide the delay"
+      },
+      {
+        "id": "b",
+        "text": "Investigate dependencies and blockers"
+      },
+      {
+        "id": "c",
+        "text": "Promise the original date regardless"
+      }
+    ],
+    "correctId": "b",
+    "explanation": "Understanding dependencies supports a realistic recovery plan."
+  },
+  {
+    "id": "pro-business",
+    "prompt": "Which acceptance criterion is testable?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Make reporting better"
+      },
+      {
+        "id": "b",
+        "text": "Make users happy"
+      },
+      {
+        "id": "c",
+        "text": "Export includes the selected date range and reconciled totals"
+      }
+    ],
+    "correctId": "c",
+    "explanation": "Specific observable outcomes can be tested."
+  },
+  {
+    "id": "pro-service",
+    "prompt": "A customer disputes a bill. What is the best initial response?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Listen and verify the facts using approved processes"
+      },
+      {
+        "id": "b",
+        "text": "Promise a refund immediately"
+      },
+      {
+        "id": "c",
+        "text": "Dismiss the complaint"
+      }
+    ],
+    "correctId": "a",
+    "explanation": "Verification and listening support fair resolution."
+  },
+  {
+    "id": "pro-ai",
+    "prompt": "A generated report contains an unsupported citation. What should you do?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Publish immediately"
+      },
+      {
+        "id": "b",
+        "text": "Verify the source and remove unsupported claims"
+      },
+      {
+        "id": "c",
+        "text": "Invent a replacement citation"
+      }
+    ],
+    "correctId": "b",
+    "explanation": "AI outputs need evidence-based verification."
+  },
+  {
+    "id": "pro-software",
+    "prompt": "A release causes login failures. What is a safe response?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Edit production blindly"
+      },
+      {
+        "id": "b",
+        "text": "Ignore the failure"
+      },
+      {
+        "id": "c",
+        "text": "Reproduce safely, investigate and test a fix"
+      }
+    ],
+    "correctId": "c",
+    "explanation": "Controlled investigation and testing reduce further harm."
+  },
+  {
+    "id": "pro-admin",
+    "prompt": "Three urgent tasks have conflicting deadlines. What should you do?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Assess impact and deadlines and agree priorities"
+      },
+      {
+        "id": "b",
+        "text": "Choose randomly"
+      },
+      {
+        "id": "c",
+        "text": "Ignore all three"
+      }
+    ],
+    "correctId": "a",
+    "explanation": "Agreed priorities support reliable delivery."
+  }
+];
 export function assessmentQuestions(context:LearningContext): readonly TutorQuestion[] {
   if(context.kind==="exam"){
     const track=TUTOR_TRACKS[context.track];
