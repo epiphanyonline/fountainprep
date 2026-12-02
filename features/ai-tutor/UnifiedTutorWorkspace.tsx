@@ -3,6 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import {supabase} from "@/app/lib/supabase";
 import AttachmentPreview from "./AttachmentPreview";
+import LearnerUsagePanel from "./LearnerUsagePanel";
 import SpokenReply from "./SpokenReply";
 import VoiceRecordingPreview from "./VoiceRecordingPreview";
 import { buildLearningPlan } from "./unifiedLearningPlan";
@@ -135,6 +136,7 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">What would you like to learn today?</h1>
           <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-slate-600 sm:text-base">One learning companion for your exams, languages, homework and everyday curiosity.</p>
         </section>
+        {liveEnabled && !localMemoryEnabled && <LearnerUsagePanel/>}
         {localMemoryEnabled && <section className="mb-5 rounded-2xl border border-violet-200 bg-white p-5">
           <h2 className="font-semibold">Local saved learning progress</h2>
           {!pilotToken ? <form onSubmit={e=>{e.preventDefault();void pilotLogin();}} className="mt-3 space-y-3">
