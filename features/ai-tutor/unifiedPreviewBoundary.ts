@@ -19,6 +19,7 @@ export async function handleUnifiedPreviewRequest(
   request: Request, settings: { environment?: string; branch?: string; enabled?: boolean; budgetApproved?: boolean; accessVerified?: boolean },
   provider?: TutorChatModel,
   teachingContext?: (input: UnifiedChatInput) => Promise<string>,
+  onCompleted?: (input: UnifiedChatInput) => Promise<void>,
 ): Promise<Response> {
   if (!isUnifiedPreview(settings.environment, settings.branch)) return reply(404, { error: "not_found" });
   if (request.method !== "POST") return reply(405, { error: "method_not_allowed" });
@@ -62,6 +63,7 @@ export async function handleUnifiedPreviewRequest(
     const guidance = teachingContext ? await teachingContext(input) : "";
     const result = await provider([buildUnifiedTutorPrompt(input), guidance].filter(Boolean).join("\n\n"), input.messages);
     if (typeof result !== "string" || !result.trim()) return reply(502, { error: "model_unavailable" });
+    if (onCompleted) await onCompleted(input).catch(() => undefined);
     return reply(200, { status: "answered", ...metadata, live: true, response: result.trim().slice(0, MAX_RESPONSE_CHARS) });
   } catch { return reply(502, { error: "model_unavailable" }); }
 }
