@@ -122,8 +122,7 @@ export default function LearnerDashboardPage() {
             <h1>Welcome, {fullName}.</h1>
 
             <p className="hero-copy">
-              Manage your private language lessons, tutors, bookings and
-              learning progress from one place.
+              Manage your lessons, tutors, bookings and explore professional learning from one place.
             </p>
           </div>
 
@@ -191,6 +190,18 @@ export default function LearnerDashboardPage() {
             </section>
 
             <section className="action-grid">
+              <Link href="/professional-education" className="action-card">
+                <span>💼</span>
+                <h2>Professional Education</h2>
+                <p>Explore ten career pathways, free foundational lessons and workplace exercises.</p>
+                <strong>Explore career learning →</strong>
+              </Link>
+              <Link href="/interview-centre" className="action-card">
+                <span>🎙️</span>
+                <h2>Interview Centre</h2>
+                <p>Practise role-specific interview questions and review your answers.</p>
+                <strong>Start mock interview →</strong>
+              </Link>
               <Link
                 href={`/subjects?studentId=${learner.id}`}
                 className="action-card featured"
