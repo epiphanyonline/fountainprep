@@ -1,5 +1,5 @@
 import { handleMemoryRequest } from "@/features/ai-tutor/unifiedMemoryBoundary";
-import { createLocalMemoryStore } from "@/features/ai-tutor/localMemoryStore";
+import { createLocalMemoryStore, createHostedMemoryStore } from "@/features/ai-tutor/localMemoryStore";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 function handle(request:Request){
@@ -8,6 +8,8 @@ function handle(request:Request){
     enabled:process.env.AYO_LOCAL_MEMORY_ENABLED,url:process.env.AYO_LOCAL_SUPABASE_URL,
     anonKey:process.env.AYO_LOCAL_SUPABASE_ANON_KEY,serviceKey:process.env.AYO_LOCAL_SUPABASE_SERVICE_KEY,
   };
+  const hosted={environment:process.env.VERCEL_ENV,branch:process.env.VERCEL_GIT_COMMIT_REF,enabled:process.env.AYO_HOSTED_MEMORY_ENABLED,url:process.env.NEXT_PUBLIC_SUPABASE_URL,anonKey:process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,serviceKey:process.env.SUPABASE_SERVICE_ROLE_KEY};
+  if(hosted.environment==="preview"&&hosted.branch==="feature/unified-ai-tutor"&&hosted.enabled==="true")return handleMemoryRequest(request,settings,()=>createHostedMemoryStore(hosted),(process.env.AYO_HOSTED_MEMORY_USERS??"").split(",").map(x=>x.trim()).filter(Boolean),hosted);
   return handleMemoryRequest(request,settings,()=>createLocalMemoryStore(settings),
     (process.env.AYO_LOCAL_MEMORY_USERS??"").split(",").map(x=>x.trim()).filter(Boolean));
 }
