@@ -15,7 +15,7 @@ export default function AcademyAccessPanel({studentId}:{studentId:string}){
    }catch{if(active)setStatus("Subscription status unavailable. Free learning remains available.");}
   }
   void load();
-  const {data:{subscription}}=supabase.auth.onAuthStateChange(()=>{active=false;setStatus("Refresh your dashboard to check academy access.");});
+  const {data:{subscription}}=supabase.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT"||event==="SIGNED_IN"||event==="USER_UPDATED"){active=false;setStatus("Refresh your dashboard to check academy access.");}});
   return ()=>{active=false;subscription.unsubscribe();};
  },[studentId]);
  return <section className="message-card"><h2>Academy access</h2><p>{status}</p><p>Advanced career programmes are in development. Certificates require verified graduation, not simply a subscription.</p></section>;
