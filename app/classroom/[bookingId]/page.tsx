@@ -6,6 +6,10 @@ import Link from 'next/link'
 import { supabase } from '../../lib/supabase'
 import { onLessonReportReady } from '../../lib/events'
 import LessonControlBar from './components/LessonControlBar'
+import LiveLessonPoints from '../../components/lesson/LiveLessonPoints'
+import LessonTutorReview from '../../components/lesson/LessonTutorReview'
+import ClassroomChat from '../../components/lesson/ClassroomChat'
+import { LEARNING_REWARDS_ENABLED } from '../../lib/learningRewardsFlags'
 
 type StudentRow = {
   full_name: string | null
@@ -65,6 +69,8 @@ export default function ClassroomPage() {
   const [loading, setLoading] = useState(true)
   const [message, setMessage] = useState('')
   const [canEdit, setCanEdit] = useState(false)
+  const [isAssignedTutor, setIsAssignedTutor] = useState(false)
+  const [classroomViewerId, setClassroomViewerId] = useState<string | null>(null)
 
   const [lessonObjectives, setLessonObjectives] = useState('')
   const [tutorNotes, setTutorNotes] = useState('')
@@ -203,6 +209,8 @@ export default function ClassroomPage() {
       }
 
       setCanEdit(isTutor || isAdmin)
+      setIsAssignedTutor(isTutor)
+      setClassroomViewerId(user.id)
       setBooking(row)
 
       setClassroomStatus(row.classroom_status || 'NOT_STARTED')
@@ -354,90 +362,58 @@ export default function ClassroomPage() {
     setSavingNotes(false)
   }
 
-  async function startLesson() {
-    if (!booking || !canEdit) return
+  async function updateLessonStatus(action: 'start' | 'end') {
+    if (!booking || !canEdit || updatingClassroom) return
+    if (action === 'end' && !window.confirm(
+      'End this lesson and send the progress report to the parent?'
+    )) return
 
     setUpdatingClassroom(true)
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session?.access_token) throw new Error('Please sign in again.')
 
-    const startedAt = classroomStartedAt || new Date().toISOString()
-
-    const { error } = await supabase
-      .from('lesson_bookings')
-      .update({
-        classroom_status: 'LIVE',
-        classroom_started_at: startedAt,
-        attendance_status: attendanceStatus,
+      const response = await fetch('/api/classroom/lesson-status', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({
+          bookingId: booking.id,
+          action,
+          attendanceStatus,
+        }),
       })
-      .eq('id', booking.id)
+      const result = await response.json()
+      if (!response.ok || !result.ok || !result.booking) {
+        throw new Error(result.error || 'The classroom could not be updated.')
+      }
 
-    setUpdatingClassroom(false)
-
-    if (error) {
-      alert(error.message)
-      return
+      const updated = result.booking
+      setClassroomStatus(updated.classroom_status)
+      setBooking(previous => previous ? { ...previous, ...updated } : null)
+      if (action === 'start') {
+        setClassroomStartedAt(updated.classroom_started_at)
+      } else {
+        setClassroomEndedAt(updated.classroom_ended_at)
+        setDurationMinutes(updated.classroom_duration_minutes)
+        // Complete the report after the authoritative classroom status was saved.
+        await saveLessonNotes('COMPLETED')
+      }
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Could not update classroom.')
+    } finally {
+      setUpdatingClassroom(false)
     }
+  }
 
-    setClassroomStatus('LIVE')
-    setClassroomStartedAt(startedAt)
-    setBooking({
-      ...booking,
-      classroom_status: 'LIVE',
-      classroom_started_at: startedAt,
-      attendance_status: attendanceStatus,
-    })
+  async function startLesson() {
+    await updateLessonStatus('start')
   }
 
   async function endLesson() {
-    if (!booking || !canEdit) return
-
-    const confirmed = window.confirm(
-      'End this lesson and send the progress report to the parent?'
-    )
-
-    if (!confirmed) return
-
-    setUpdatingClassroom(true)
-
-    const endedAt = new Date().toISOString()
-    const start = classroomStartedAt
-      ? new Date(classroomStartedAt).getTime()
-      : Date.now()
-    const end = new Date(endedAt).getTime()
-    const minutes = Math.max(1, Math.round((end - start) / 60000))
-
-    const { error } = await supabase
-      .from('lesson_bookings')
-      .update({
-        classroom_status: 'COMPLETED',
-        classroom_ended_at: endedAt,
-        classroom_duration_minutes: minutes,
-        attendance_status: attendanceStatus,
-        status: 'COMPLETED',
-      })
-      .eq('id', booking.id)
-
-    if (error) {
-      setUpdatingClassroom(false)
-      alert(error.message)
-      return
-    }
-
-    setClassroomStatus('COMPLETED')
-    setClassroomEndedAt(endedAt)
-    setDurationMinutes(minutes)
-
-    setBooking({
-      ...booking,
-      classroom_status: 'COMPLETED',
-      classroom_ended_at: endedAt,
-      classroom_duration_minutes: minutes,
-      attendance_status: attendanceStatus,
-      status: 'COMPLETED',
-    })
-
-    await saveLessonNotes('COMPLETED')
-
-    setUpdatingClassroom(false)
+    await updateLessonStatus('end')
   }
 
   async function toggleVideoFullScreen() {
@@ -554,6 +530,20 @@ export default function ClassroomPage() {
             onEndLesson={endLesson}
           />
 
+          {LEARNING_REWARDS_ENABLED ? (
+            <div style={{ margin: '16px 0' }}>
+              <LiveLessonPoints
+                bookingId={booking.id}
+                studentName={studentName}
+                canAward={isAssignedTutor}
+                isLive={isLive}
+                canStartLesson={isAssignedTutor && booking.status === 'CONFIRMED' && booking.payment_status === 'PAID' && classroomStatus === 'NOT_STARTED'}
+                onStartLesson={startLesson}
+                startingLesson={updatingClassroom}
+              />
+            </div>
+          ) : null}
+
           <div className="videoShell" ref={videoRef}>
   <div className="meetingReady">
     <div className="meetingIcon">
@@ -597,6 +587,18 @@ export default function ClassroomPage() {
   </div>
 </div>
         </section>
+
+        {process.env.NEXT_PUBLIC_ENABLE_CLASSROOM_CHAT === 'true' && classroomViewerId ? (
+          <ClassroomChat bookingId={booking.id} viewerId={classroomViewerId} />
+        ) : null}
+
+
+
+        {LEARNING_REWARDS_ENABLED && booking.status === 'COMPLETED' && !canEdit ? (
+          <div style={{ marginTop: 18 }}>
+            <LessonTutorReview bookingId={booking.id} tutorName={tutorName} />
+          </div>
+        ) : null}
 
         <section className="mainGrid">
           <div className="workspaceWide">
