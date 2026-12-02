@@ -1,12 +1,13 @@
 import Link from "next/link";
 
-const roles = ["Data Analytics","Project Management","Finance & Accounting","AML & Compliance","Business Analysis","Customer Service","Artificial Intelligence","Digital Marketing","Software Development","Business Administration"];
+import { roles as interviewRoles } from "../interview-centre/questions";
+const roles = interviewRoles.map(role=>role[0]);
 
 export default function ProfessionalEducation() {
   return <main className="min-h-screen bg-slate-50 text-slate-900">
     <section className="bg-purple-950 px-6 py-16 text-white"><div className="mx-auto max-w-5xl">
       <Link href="/" className="text-sm text-purple-200">← Fountain Prep</Link>
-      <p className="mt-8 text-sm font-semibold uppercase tracking-widest text-purple-200">Fountain Prep Career Academy</p>
+      <p className="mt-8 text-sm font-semibold uppercase tracking-widest text-purple-200">Fountain Prep Professional Education</p>
       <h1 className="mt-3 max-w-3xl text-4xl font-bold sm:text-5xl">Learn the skills. Practise the interview. Prepare for your future.</h1>
       <p className="mt-5 max-w-2xl text-lg text-purple-100">Free professional interview practice and career learning resources. Start without creating an account.</p>
       <Link href="/interview-centre" className="mt-7 inline-block rounded-xl bg-white px-6 py-3 font-semibold text-purple-900">Start a free mock interview →</Link>
