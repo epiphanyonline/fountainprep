@@ -10,9 +10,12 @@ type Props = {
   studentName: string
   canAward: boolean
   isLive: boolean
+  canStartLesson: boolean
+  onStartLesson: () => void
+  startingLesson: boolean
 }
 
-export default function LiveLessonPoints({ bookingId, studentName, canAward, isLive }: Props) {
+export default function LiveLessonPoints({ bookingId, studentName, canAward, isLive, canStartLesson, onStartLesson, startingLesson }: Props) {
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [awarding, setAwarding] = useState(false)
@@ -84,6 +87,20 @@ export default function LiveLessonPoints({ bookingId, studentName, canAward, isL
       <p style={{ margin: 0, color: '#6d28d9', fontWeight: 800 }}>⭐ Learning rewards</p>
       <h3 style={{ margin: '8px 0' }}>{studentName}: {loading ? '...' : total} points this lesson</h3>
       <p style={{ margin: '0 0 12px', color: '#695b77' }}>Keep up the great work! Points are saved for this lesson.</p>
+      {canAward && !isLive ? (
+        <div style={{ marginBottom: 12, padding: 12, background: '#fef3c7', borderRadius: 12, color: '#78350f' }}>
+          <strong>Point controls are not active yet.</strong>
+          <p style={{ margin: '6px 0 12px' }}>Start this Fountain Prep lesson to enable the point buttons. Joining Google Meet alone does not start the Fountain Prep classroom.</p>
+          {canStartLesson ? (
+            <button type="button" disabled={startingLesson} onClick={onStartLesson}
+              style={{ padding: '12px 18px', border: 0, borderRadius: 12, background: '#6d28d9', color: 'white', fontWeight: 800, cursor: 'pointer' }}>
+              {startingLesson ? 'Starting lesson…' : 'Start Lesson & Enable Points'}
+            </button>
+          ) : (
+            <p style={{ margin: 0 }}>Only a confirmed, paid lesson within its scheduled lesson window can be started. Contact the administrator if the scheduled time has passed.</p>
+          )}
+        </div>
+      ) : null}
       {canAward && isLive ? (
         <div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
