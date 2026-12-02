@@ -1,6 +1,7 @@
 import {createClient} from "@supabase/supabase-js";
+import {pilotEntitlement} from "./pilotEntitlements";
 export function textPilotUserAllowed(userId:string,allowlist:string|undefined):boolean {
- return !!userId && (allowlist??"").split(",").map(v=>v.trim()).filter(Boolean).includes(userId);
+ return pilotEntitlement(userId,allowlist)?.features.includes("text")===true;
 }
 export async function textPilotAccess(request:Request){
  if(process.env.VERCEL_ENV!=="preview"||process.env.VERCEL_GIT_COMMIT_REF!=="feature/unified-ai-tutor"||process.env.FOUNTAIN_UNIFIED_AI_ENABLED!=="true"||process.env.FOUNTAIN_UNIFIED_ACCESS_VERIFIED!=="true"||process.env.FOUNTAIN_UNIFIED_BUDGET_APPROVED!=="true")throw Error("Pilot disabled");
