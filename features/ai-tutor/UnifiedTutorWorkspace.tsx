@@ -7,6 +7,9 @@ import { readUnifiedReply, UNIFIED_STREAM_TYPE } from "./unifiedReplyStream";
 import TutorReply from "./TutorReply";
 import AttachmentPreview from "./AttachmentPreview";
 import LearnerUsagePanel from "./LearnerUsagePanel";
+import CareerPractice from "./CareerPractice";
+import StudyCourse from "./StudyCourse";
+import { examModules, homeworkModule, type StudyModule } from "./coursePractice";
 import LanguageCourse, { type LanguageLesson } from "./LanguageCourse";
 import DeviceReadAloud from "./DeviceReadAloud";
 import SpokenReply from "./SpokenReply";
@@ -265,6 +268,14 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
   }
 
   const canSendVoice = voiceEnabled && liveEnabled;
+  const homework = context.kind === "homework" ? homeworkModule(context.subject) : undefined;
+  const studyModules = context.kind === "exam" ? examModules(context.track) : homework ? [homework] : null;
+  function prepareTopic(module: StudyModule) {
+    setMode("practise");
+    setDraft("Help me practise " + module.title + ". Explain the approach with a fresh example, then wait for my attempt.");
+    setNotice(""); setError("");
+    document.getElementById("unified-message")?.focus();
+  }
   const opener = context.kind === "language" && context.language === "spanish"
     ? { line: "¡Hola! ¿Cómo estás?", meaning: "Hello! How are you?", audio: "/audio/ayo/spanish-greeting.mp3" }
     : context.kind === "language" && context.language === "mandarin"
@@ -331,6 +342,12 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
               {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
             </select>
           </div>
+          {studyModules && <StudyCourse key={contextKey(context)} title={context.kind === "exam" ? "Exam study and practice" : "Homework skills"} modules={studyModules}
+            onAsk={prepareTopic} disabled={busy || localMemoryEnabled} />}
+          {learningEntry(context) === "professional" && <CareerPractice disabled={busy || localMemoryEnabled} onPractise={request => {
+            setMode("practise"); setDraft(request); setNotice(""); setError("");
+            document.getElementById("unified-message")?.focus();
+          }} />}
           {context.kind === "language" && <div aria-label="Conversation participants" className="mt-4 grid grid-cols-2 gap-2 rounded-2xl bg-violet-950 p-3 text-white">
             <div className="flex min-h-24 flex-col items-center justify-center gap-1 rounded-xl bg-white/10 p-2">
               <Image src="/images/ayo/ayo-teacher.png" alt="" width={52} height={52} className="h-13 w-13 rounded-full object-cover object-top"/>
@@ -411,9 +428,9 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
           <summary className="cursor-pointer font-semibold">Your learning activity</summary>
           <p className="mt-2 text-sm text-slate-600">{label(context)} · {activity?.sessions ?? 0} completed AI exchanges · {activity?.help ?? 0} requests for simpler explanations</p>
           <p className="mt-2 text-xs text-slate-500">{hostedMemoryEnabled ? "Saved hosted pilot activity when loaded. Not a measure of mastery." : localMemoryEnabled ? "Saved local pilot activity when signed in. Not a measure of mastery." : "Temporary preview activity only. Not saved to an account or a measure of mastery."}</p>
-          <h3 className="mt-5 font-semibold">Quick knowledge check</h3>
+          <h3 className="mt-5 font-semibold">Starter diagnostic</h3>
           <p className="mt-1 text-sm text-slate-600">{savedMode && !pilotToken ? "Sign in to load saved assessment results." : summary.available ? summary.correct + " correct out of " + summary.attempted + " first attempts" : "Sample questions are not yet available for this subject."}</p>
-          {!question && summary.available>0 && (!savedMode || pilotToken) && <p className="mt-3 text-sm font-medium">Sample knowledge check complete. {summary.needsReview>0?"Use your suggested learning plan to review missed concepts.":"Continue learning with AYO or explore another subject."}</p>}
+          {!question && summary.available>0 && (!savedMode || pilotToken) && <p className="mt-3 text-sm font-medium">Sample knowledge check complete. {summary.needsReview>0?"Use your suggested learning plan to review missed concepts.":studyModules ? "Continue with the lessons and practice sets above." : "Continue with the lesson or practise with AYO."}</p>}
           {question && (!savedMode || pilotToken) && <div className="mt-3 space-y-2">
             <p className="text-sm font-medium">{question.prompt}</p>
             {question.options.map(option=><button key={option.id} type="button" disabled={busy || (savedMode && !pilotToken)} className="block w-full rounded-lg border border-slate-200 p-3 text-left text-sm hover:border-violet-500" onClick={()=>{
@@ -435,7 +452,6 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
             <button type="button" disabled={busy} onClick={()=>{setMode(action.mode);setDraft(action.prompt);setNotice("");setError("");document.getElementById("unified-message")?.focus();}} className="mt-2 text-sm font-semibold text-violet-700 underline">{localMemoryEnabled ? "Prepare revision prompt (AI disabled)" : "Prepare learning request"}</button>
           </div>)}
         </details>
-        {learningEntry(context) === "professional" ? <Link className="mt-4 inline-block text-sm font-semibold text-violet-800 underline" href="/professional-education">Explore career pathways</Link> : null}
         {context.kind === "exam" ? <Link className="mt-4 inline-block text-sm font-semibold text-violet-800 underline" href="/ai-tutor-preview">Guided exam demonstration</Link> : null}
         </>}
       </div>

@@ -1,6 +1,7 @@
 import {localMemoryAllowed} from "@/features/ai-tutor/unifiedMemoryPersistence";
 import {visionAllowed} from "@/features/ai-tutor/visionAttachment";
 import { getLanguageCurriculum, hasLanguageCurriculum } from "@/app/data/fountaintalk";
+import { expandFoundation } from "@/app/data/fountaintalk/shared/foundationExpansion";
 import { spanishCurriculum } from "@/app/data/fountaintalk/spanish";
 import type { LanguageLesson } from "@/features/ai-tutor/LanguageCourse";
 import { LANGUAGES, learningEntryContext, parseLearningContext } from "@/features/ai-tutor/learningContext";
@@ -27,13 +28,22 @@ export default async function UnifiedTutorPreviewPage({ searchParams }: { search
   const languageLessons = Object.fromEntries(LANGUAGES.map(language => {
     const curriculum = hasLanguageCurriculum(language) ? getLanguageCurriculum(language)
       : language === "spanish" ? spanishCurriculum : undefined;
-    const course = curriculum?.courses.find(item => item.level === "foundation");
+    const foundation = curriculum?.courses.find(item => item.level === "foundation");
+    const course = foundation && foundation.units.length === 1 && (language === "spanish" || language === "mandarin")
+      ? expandFoundation(foundation) : foundation;
     const lessons: LanguageLesson[] = course?.units.flatMap(unit => unit.lessons.map(lesson => ({
       id: lesson.id,
       unit: unit.title,
+      unitId: unit.id,
       title: lesson.title,
       objective: lesson.objective,
-      phrases: lesson.vocabulary.map(({ source, target, pronunciation, nativeAudioUrl }) => ({ source, target, pronunciation, nativeAudioUrl })),
+      practice: (() => {
+        const step = lesson.steps.find(item => item.type === "roleplay" && item.expectedPhrase)
+          ?? lesson.steps.find(item => item.type === "review" && item.expectedPhrase);
+        return step?.expectedPhrase ? { prompt: step.teacherPrompt, example: step.expectedPhrase } : undefined;
+      })(),
+
+      phrases: lesson.vocabulary.map(({ source, target, pronunciation, pronunciationTip, nativeAudioUrl }) => ({ source, target, pronunciation, pronunciationTip, nativeAudioUrl })),
     }))) ?? [];
     return [language, lessons];
   }));
