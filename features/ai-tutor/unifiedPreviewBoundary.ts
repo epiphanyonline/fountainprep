@@ -20,6 +20,7 @@ export async function handleUnifiedPreviewRequest(
   provider?: TutorChatModel,
   teachingContext?: (input: UnifiedChatInput) => Promise<string>,
   onCompleted?: (input: UnifiedChatInput) => Promise<void>,
+  streamProvider?: (prompt:string,messages:UnifiedChatInput["messages"],signal:AbortSignal)=>AsyncIterable<string>,
 ): Promise<Response> {
   if (!isUnifiedPreview(settings.environment, settings.branch)) return reply(404, { error: "not_found" });
   if (request.method !== "POST") return reply(405, { error: "method_not_allowed" });
@@ -61,7 +62,28 @@ export async function handleUnifiedPreviewRequest(
   if (!provider) return reply(503, { error: "model_unavailable" });
   try {
     const guidance = teachingContext ? await teachingContext(input) : "";
-    const result = await provider([buildUnifiedTutorPrompt(input), guidance].filter(Boolean).join("\n\n"), input.messages);
+    const prompt=[buildUnifiedTutorPrompt(input),guidance].filter(Boolean).join("\n\n");
+    if(streamProvider && request.headers.get("accept")==="application/x-ndjson"){
+      const ctrl=new AbortController();const abort=()=>ctrl.abort();request.signal.addEventListener("abort",abort,{once:true});if(request.signal.aborted)abort();
+      const encoder=new TextEncoder();
+      const stream=new ReadableStream<Uint8Array>({
+        async start(controller){
+          const send=(value:object)=>controller.enqueue(encoder.encode(JSON.stringify(value)+"\n"));
+          try{
+            let total=0;
+            for await(const delta of streamProvider(prompt,input.messages,ctrl.signal)){
+              if(ctrl.signal.aborted)break;
+              const chunk=delta.slice(0,MAX_RESPONSE_CHARS-total);total+=chunk.length;if(chunk)send({delta:chunk});if(total>=MAX_RESPONSE_CHARS)break;
+            }
+            if(!ctrl.signal.aborted){if(!total)throw Error("Empty reply");if(onCompleted)await onCompleted(input).catch(()=>undefined);send({status:"answered",...metadata,live:true});}
+          }catch{if(!ctrl.signal.aborted)send({error:"model_unavailable"});}
+          finally{request.signal.removeEventListener("abort",abort);try{controller.close();}catch{}}
+        },
+        cancel(){ctrl.abort();}
+      });
+      return new Response(stream,{headers:{"Content-Type":"application/x-ndjson","Cache-Control":"no-store","X-Accel-Buffering":"no"}});
+    }
+    const result = await provider(prompt, input.messages);
     if (typeof result !== "string" || !result.trim()) return reply(502, { error: "model_unavailable" });
     if (onCompleted) await onCompleted(input).catch(() => undefined);
     return reply(200, { status: "answered", ...metadata, live: true, response: result.trim().slice(0, MAX_RESPONSE_CHARS) });
