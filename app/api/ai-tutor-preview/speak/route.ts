@@ -20,14 +20,16 @@ export async function POST(request:Request){
  const key=plan.provider==="orinode"?process.env.ORINODE_API_KEY:process.env.AZURE_SPEECH_KEY;
  const region=process.env.AZURE_SPEECH_REGION;
  if(!key||(plan.provider==="azure"&&(!region||!/^[a-z0-9]+$/.test(region))))return fail(503);
+ request.signal.throwIfAborted();
  const {data,error}=await db.rpc("ayo_reserve_pilot_usage",{p_user_id:userId,p_feature:"voice"});
  if(error)return fail(503);if(data!==true)return fail(429);
+ request.signal.throwIfAborted();
  let bytes:Uint8Array;
  if(plan.provider==="orinode"){
  if(plan.language!=="yoruba"&&plan.language!=="igbo"&&plan.language!=="hausa")return fail(400);
- bytes=await synthesizeOrinode(plan.language,text.trim(),key);
+ bytes=await synthesizeOrinode(plan.language,text.trim(),key,(input,init)=>fetch(input,{...init,signal:init?.signal?AbortSignal.any([request.signal,init.signal]):request.signal}));
  }else{
- const r=await fetch("https://"+region+".tts.speech.microsoft.com/cognitiveservices/v1",{method:"POST",headers:{"Ocp-Apim-Subscription-Key":key,"Content-Type":"application/ssml+xml","X-Microsoft-OutputFormat":"audio-24khz-48kbitrate-mono-mp3"},body:makeSsml(plan.locale,plan.voice,text.trim()),signal:AbortSignal.timeout(15000)});
+ const r=await fetch("https://"+region+".tts.speech.microsoft.com/cognitiveservices/v1",{method:"POST",headers:{"Ocp-Apim-Subscription-Key":key,"Content-Type":"application/ssml+xml","X-Microsoft-OutputFormat":"audio-24khz-48kbitrate-mono-mp3"},body:makeSsml(plan.locale,plan.voice,text.trim()),signal:AbortSignal.any([request.signal,AbortSignal.timeout(15000)])});
  if(!r.ok)return fail(502);
  bytes=new Uint8Array(await r.arrayBuffer());
  }
