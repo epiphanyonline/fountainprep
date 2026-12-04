@@ -1,6 +1,6 @@
 /** Shared learning contexts for the unified preview. No provider or persistence. */
 export const EXAM_TRACKS = ["jamb-maths", "jamb-english", "ielts-reading"] as const;
-export const LANGUAGES = ["yoruba", "igbo", "hausa", "mandarin", "spanish", "french"] as const;
+export const LANGUAGES = ["spanish", "mandarin", "yoruba", "igbo", "hausa", "french"] as const;
 export const SUBJECTS = ["mathematics", "english", "science", "financial-literacy", "professional-education", "other"] as const;
 export const LEARNING_MODES = ["teach", "practise", "simplify", "challenge"] as const;
 type ExamTrack = typeof EXAM_TRACKS[number];
@@ -55,7 +55,7 @@ export const SUBJECT_LABELS: Record<Subject, string> = {
 
 const entryContexts = {
   exam: { kind: "exam", track: "jamb-maths" },
-  language: { kind: "language", language: "yoruba", level: "foundation" },
+  language: { kind: "language", language: "spanish", level: "foundation" },
   homework: { kind: "homework", subject: "mathematics" },
   finance: { kind: "general", subject: "financial-literacy" },
   professional: { kind: "general", subject: "professional-education" },

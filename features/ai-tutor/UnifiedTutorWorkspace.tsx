@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import {supabase} from "@/app/lib/supabase";
 import { readUnifiedReply, UNIFIED_STREAM_TYPE } from "./unifiedReplyStream";
@@ -54,7 +55,7 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
   const [feedback, setFeedback] = useState("");
   const [history, setHistory] = useState<TutorChatMessage[]>([]);
   const [context, setContext] = useState<LearningContext>(initialContext ?? learningEntryContext("exam"));
-  const [mode, setMode] = useState<LearningMode>("teach");
+  const [mode, setMode] = useState<LearningMode>(initialContext?.kind === "language" ? "practise" : "teach");
   const [draft, setDraft] = useState("");
   const [voiceTurn, setVoiceTurn] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -172,7 +173,7 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
     if (contextKey(next) === contextKey(context)) return;
     setVoiceOpen(false); setVoiceTurn(false);
     setLiveTurn(null); setCopied(null);
-    setContext(next); setFeedback(""); setHistory([]); setDraft(""); setNotice(""); setError(""); setMode("teach");
+    setContext(next); setFeedback(""); setHistory([]); setDraft(""); setNotice(""); setError(""); setMode(next.kind === "language" ? "practise" : "teach");
   }
   async function submit(text = draft) {
     if (busy || pending.current || !text.trim() || localMemoryEnabled) return;
@@ -264,6 +265,11 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
   }
 
   const canSendVoice = voiceEnabled && liveEnabled;
+  const opener = context.kind === "language" && context.language === "spanish"
+    ? { line: "¡Hola! ¿Cómo estás?", meaning: "Hello! How are you?" }
+    : context.kind === "language" && context.language === "mandarin"
+      ? { line: "你好！你好吗？", meaning: "Hello! How are you?", pronunciation: "Nǐ hǎo! Nǐ hǎo ma?" }
+      : null;
   return (
     <main className="min-h-screen bg-[#faf9fd] px-4 py-8 text-slate-900 sm:px-8 sm:py-12">
       <div className="mx-auto max-w-4xl">
@@ -325,18 +331,40 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
               {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
             </select>
           </div>
-          {context.kind === "language" && <LanguageCourse key={context.language} language={label(context)} lessons={languageLessons[context.language] ?? []} disabled={busy} onPractice={lesson => {
+          {context.kind === "language" && <div aria-label="Conversation participants" className="mt-4 grid grid-cols-2 gap-2 rounded-2xl bg-violet-950 p-3 text-white">
+            <div className="flex min-h-24 flex-col items-center justify-center gap-1 rounded-xl bg-white/10 p-2">
+              <Image src="/images/ayo/ayo-teacher.png" alt="" width={52} height={52} className="h-13 w-13 rounded-full object-cover object-top"/>
+              <p className="text-sm font-semibold">AYO · Tutor</p>
+              {busy && <p role="status" className="text-xs text-violet-200">Preparing a reply…</p>}
+            </div>
+            <div className="flex min-h-24 flex-col items-center justify-center gap-1 rounded-xl bg-white/10 p-2">
+              <span aria-hidden="true" className="grid h-13 w-13 place-items-center rounded-full bg-violet-700 text-lg font-bold">You</span>
+              <p className="text-sm font-semibold">You · Learner</p>
+            </div>
+          </div>}
+          {context.kind === "language" && <details className="mt-4">
+            <summary className="cursor-pointer text-sm font-semibold text-violet-800">Structured lessons</summary>
+            <LanguageCourse key={context.language} language={label(context)} lessons={languageLessons[context.language] ?? []} disabled={busy} onPractice={lesson => {
             const examples = lesson.phrases.slice(0, 3).map(phrase => phrase.target + " (" + phrase.source + ")").join(", ");
             setMode("practise");
             setDraft(("Practise “" + lesson.title + "” with me. Lesson goal: " + lesson.objective + (examples ? " Lesson examples: " + examples : "") + " Give me one short exercise.").slice(0, 700));
             setNotice(""); setError("");
             document.getElementById("unified-message")?.focus();
-          }} />}
-          <div className="mt-4 flex flex-wrap gap-2" aria-label="Teaching modes">
+          }} /></details>}
+          <details className="mt-4" open={context.kind !== "language"}><summary className="cursor-pointer text-sm font-semibold">Teaching options</summary>
+          <div className="mt-2 flex flex-wrap gap-2" aria-label="Teaching modes">
             {modes.map(item => <button key={item.value} type="button" disabled={busy} aria-pressed={mode === item.value}
               onClick={() => { const next = parseLearningMode(item.value); if (next) {setMode(next); setNotice("");} }}
               className={"rounded-full border px-3 py-2 text-xs font-semibold " + (mode === item.value ? "border-violet-700 bg-violet-700 text-white" : "border-slate-200 text-slate-700")}>{item.label}</button>)}
           </div>
+          </details>
+          {opener && !history.length && !liveTurn && <div className="mt-4 rounded-xl bg-slate-100 p-4">
+            <p className="text-xs font-bold text-violet-800">AYO</p>
+            <p className="mt-1 text-lg font-semibold">{opener.line}</p>
+            {opener.pronunciation && <p className="mt-1 text-sm">{opener.pronunciation}</p>}
+            <details className="mt-2 text-sm"><summary className="cursor-pointer">English meaning</summary><p>{opener.meaning}</p></details>
+            {canSendVoice ? <SpokenReply text={opener.line} context={context} playOnLoad /> : <DeviceReadAloud text={opener.line} context={context} />}
+          </div>}
           {(history.length > 0 || liveTurn) && <div className="mt-5 space-y-3">
             {history.map((message,index) => <div key={index} className={"rounded-xl p-4 text-sm leading-6 whitespace-pre-wrap break-words " + (message.role === "user" ? "bg-violet-700 text-white ml-6" : "bg-slate-100 mr-6")}>
               <p className="mb-1 text-xs font-bold">{message.role === "user" ? "You" : "AYO"}</p>{message.role === "assistant" ? <TutorReply text={message.content}/> : message.content}
@@ -357,23 +385,21 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
           <form className="mt-5" onSubmit={event => {event.preventDefault(); void submit();}}>
             <label htmlFor="unified-message" className="sr-only">Your learning request</label>
             <textarea id="unified-message" value={draft} disabled={busy} onChange={event => {setDraft(event.target.value); setNotice(""); setError("");}} maxLength={700} required
-              placeholder="Ask AYO to explain a topic..." className="min-h-28 w-full resize-y rounded-xl border border-slate-300 p-4 text-sm focus:border-violet-600 focus:outline-none focus:ring-1 focus:ring-violet-600"/>
+              placeholder={context.kind === "language" ? "Type your reply to AYO…" : "Ask AYO to explain a topic…"} className="min-h-28 w-full resize-y rounded-xl border border-slate-300 p-4 text-sm focus:border-violet-600 focus:outline-none focus:ring-1 focus:ring-violet-600"/>
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
               <button type="button" disabled={busy} onClick={() => {setDraft(starter(context));setNotice("");setError("");}} className="text-sm font-semibold text-violet-700 hover:underline">Try a sample request</button>
               {liveEnabled && busy && liveTurn && <button type="button" onClick={() => pending.current?.abort()} className="rounded-xl border border-violet-700 px-5 py-3 text-sm font-bold text-violet-700">Stop generation</button>}
               <button type="submit" disabled={busy || !draft.trim() || localMemoryEnabled} className="rounded-xl bg-violet-700 px-5 py-3 text-sm font-bold text-white disabled:opacity-40">{busy ? "Working…" : localMemoryEnabled ? "AI chat disabled" : liveEnabled ? "Ask AYO" : "Validate request"}</button>
             </div>
           </form>
+          {context.kind === "language" && (canSendVoice ? <details key={contextKey(context)} className="mt-3 rounded-xl border border-violet-200 p-3" onToggle={event => setVoiceOpen(event.currentTarget.open)}>
+            <summary className="cursor-pointer text-sm font-semibold text-violet-800">Use microphone</summary>
+            {voiceOpen && <VoiceRecordingPreview context={context} voiceEnabled key={sessionVersion + ":" + contextKey(context)} disabled={busy} onSend={sendVoice} />}
+          </details> : <p className="mt-3 text-sm text-slate-600">Voice recording is unavailable in this preview. Type your turn here and use Listen to AYO for playback with an installed device voice.</p>)}
           <p className="mt-4 text-xs leading-5 text-slate-500">{localMemoryEnabled ? "Local memory pilot. Sign in to load saved assessments. AI chat and voice are disabled." : liveEnabled ? "Restricted AI preview. Replies may be inaccurate. Chat text stays in this tab. Enrolled learners can save activity and assessment results. Voice is separately restricted." : "Validation-only preview. No AI replies, voice generation or saved learner history."} Use fictional examples only; do not enter personal details.</p>
           {notice && <p role="status" className="mt-3 rounded-xl bg-violet-50 p-3 text-sm text-violet-900">{notice}</p>}
           {error && <p role="alert" className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{error}</p>}
         </section>
-        {context.kind === "language" && <details key={contextKey(context)} className="mt-4 rounded-xl border border-slate-200 bg-white p-4" onToggle={event => setVoiceOpen(event.currentTarget.open)}>
-          <summary className="cursor-pointer font-semibold">{canSendVoice ? "Speak with AYO" : "Microphone practice"}</summary>
-          {voiceOpen && <VoiceRecordingPreview context={context} voiceEnabled={canSendVoice} key={"voice:"+sessionVersion+":"+contextKey(context)} disabled={busy}
-            onSend={canSendVoice ? sendVoice : undefined}
-            onDraft={text=>{setDraft(text);setNotice("");setError("");document.getElementById("unified-message")?.focus();}} />}
-        </details>}
         {context.kind !== "language" && <details className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
           <summary className="cursor-pointer font-semibold">Study with an attachment</summary>
           <AttachmentPreview key={"attachment:"+sessionVersion+":"+contextKey(context)} context={context} enabled={visionEnabled} voiceEnabled={voiceEnabled} />

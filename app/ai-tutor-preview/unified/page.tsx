@@ -1,8 +1,9 @@
 import {localMemoryAllowed} from "@/features/ai-tutor/unifiedMemoryPersistence";
 import {visionAllowed} from "@/features/ai-tutor/visionAttachment";
 import { getLanguageCurriculum, hasLanguageCurriculum } from "@/app/data/fountaintalk";
+import { spanishCurriculum } from "@/app/data/fountaintalk/spanish";
 import type { LanguageLesson } from "@/features/ai-tutor/LanguageCourse";
-import { LANGUAGES, learningEntryContext } from "@/features/ai-tutor/learningContext";
+import { LANGUAGES, learningEntryContext, parseLearningContext } from "@/features/ai-tutor/learningContext";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import UnifiedTutorWorkspace from "@/features/ai-tutor/UnifiedTutorWorkspace";
@@ -14,16 +15,19 @@ export const metadata: Metadata = {
   title: "AYO — Unified learning workspace preview",
   robots: { index: false, follow: false },
 };
-export default async function UnifiedTutorPreviewPage({ searchParams }: { searchParams: Promise<{ learn?: string | string[] }> }) {
-  const { learn } = await searchParams;
+export default async function UnifiedTutorPreviewPage({ searchParams }: { searchParams: Promise<{ learn?: string | string[]; language?: string | string[] }> }) {
+  const { learn, language } = await searchParams;
   if (learn === "finance") redirect("/financial-education");
-  const initialContext = typeof learn === "string" ? learningEntryContext(learn) : undefined;
+  const requestedLanguage = learn === "language"
+    ? parseLearningContext({ kind: "language", language, level: "foundation" })
+    : null;
+  const initialContext = requestedLanguage ?? (typeof learn === "string" ? learningEntryContext(learn) : undefined);
   if (localMemoryAllowed({nodeEnv:process.env.NODE_ENV,vercel:process.env.VERCEL,enabled:process.env.AYO_LOCAL_MEMORY_ENABLED,url:process.env.AYO_LOCAL_SUPABASE_URL})) return <UnifiedTutorWorkspace initialContext={initialContext} localMemoryEnabled />;
   if (!isUnifiedPreview(process.env.VERCEL_ENV, process.env.VERCEL_GIT_COMMIT_REF)) notFound();
   const languageLessons = Object.fromEntries(LANGUAGES.map(language => {
-    const course = hasLanguageCurriculum(language)
-      ? getLanguageCurriculum(language).courses.find(item => item.level === "foundation")
-      : undefined;
+    const curriculum = hasLanguageCurriculum(language) ? getLanguageCurriculum(language)
+      : language === "spanish" ? spanishCurriculum : undefined;
+    const course = curriculum?.courses.find(item => item.level === "foundation");
     const lessons: LanguageLesson[] = course?.units.flatMap(unit => unit.lessons.map(lesson => ({
       id: lesson.id,
       unit: unit.title,

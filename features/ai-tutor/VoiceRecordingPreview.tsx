@@ -56,7 +56,7 @@ export default function VoiceRecordingPreview({onDraft,onSend,disabled=false,voi
     const blob=new Blob(chunks,{type:recorder.mimeType});
     const seconds=(performance.now()-started)/1000;
     if(oversized||!validateRecording(blob.type,blob.size,Math.min(seconds,MAX_VOICE_SECONDS))){setStatus("Recording unavailable or too large. Try again.");return;}
-    recording.current=blob;objectUrl.current=URL.createObjectURL(blob);setAudio(objectUrl.current);setStatus("Recording ready for local playback. Nothing uploaded.");
+    recording.current=blob;objectUrl.current=URL.createObjectURL(blob);setAudio(objectUrl.current);setStatus("Recording ready. Select Transcribe recording to turn it into an editable message.");
    };
    recorder.start(250);setPhase("recording");setStatus("Recording…");
    timer.current=setTimeout(()=>{if(recorder.state==="recording")recorder.stop();},MAX_VOICE_SECONDS*1000);
@@ -82,10 +82,10 @@ export default function VoiceRecordingPreview({onDraft,onSend,disabled=false,voi
  }
  return <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5">
   <h2 className="font-semibold">{voiceEnabled?"Record a question for AYO":"Microphone rehearsal"}</h2>
-  <p className="mt-2 text-sm text-slate-600">{voiceEnabled?"Use fictional examples only. Audio is sent to the transcription provider only when you select Transcribe.":"Voice conversation is unavailable in this preview. You can record and play back locally, or type a message to AYO."}</p>
+  <p className="mt-2 text-sm text-slate-600">{voiceEnabled?"Record your turn, then select Transcribe recording. Check the words before you send them to AYO. Transcription sends your recording to the speech provider.":"Voice conversation is unavailable in this preview. You can record and play back locally, or type a message to AYO."}</p>
   <div className="mt-3 flex flex-wrap gap-3">
    <button type="button" disabled={disabled||transcribing||phase!=="idle"} onClick={()=>void start()} className="rounded-lg bg-violet-700 px-4 py-2 text-white disabled:opacity-50">Record</button>
-   <button type="button" disabled={phase!=="recording"} onClick={()=>{if(active.current?.state==="recording")active.current.stop();}} className="rounded-lg border px-4 py-2 disabled:opacity-50">Stop</button>
+   <button type="button" disabled={phase!=="recording"} onClick={()=>{if(active.current?.state==="recording")active.current.stop();}} className="rounded-lg border px-4 py-2 disabled:opacity-50">Finish recording</button>
    <button type="button" onClick={()=>{clear();setTranscribing(false);setAudio("");setTranscript("");setPhase("idle");setStatus("Recording discarded.");}} className="rounded-lg border px-4 py-2">Discard</button>
   </div>
   <p role="status" className="mt-3 text-sm">{status}</p>
