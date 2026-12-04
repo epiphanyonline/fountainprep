@@ -117,3 +117,33 @@ export async function queryTutorGateway(
     return first.message.content;
   } finally { clearTimeout(timeout); }
 }
+
+/** Genuine upstream SSE streaming, bounded and cancellable. */
+export async function* streamTutorGateway(prompt:string,messages:readonly TutorChatMessage[],signal:AbortSignal):AsyncGenerator<string>{
+ const token=await oidcToken(),model=await getEligibleTutorModel();
+ const ctrl=new AbortController();
+ const cancel=()=>ctrl.abort();
+ signal.addEventListener("abort",cancel,{once:true});if(signal.aborted)cancel();
+ const timer=setTimeout(cancel,30000);
+ try{
+ const response=await fetch(GATEWAY+"/chat/completions",{method:"POST",cache:"no-store",signal:ctrl.signal,headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({model,messages:[{role:"system",content:prompt},...messages],max_completion_tokens:520,stream:true})});
+ if(!response.ok||!response.body)throw Error("Streaming unavailable");
+ const reader=response.body.getReader(),decoder=new TextDecoder();let buffer="",total=0,doneMarker=false;
+ try{
+ while(!doneMarker){
+ const next=await reader.read();if(next.done)break;
+ buffer+=decoder.decode(next.value,{stream:true});if(buffer.length>65536)throw Error("Invalid stream");
+ let end:number;
+ while((end=buffer.indexOf("\n"))>=0){
+ const line=buffer.slice(0,end).trim();buffer=buffer.slice(end+1);
+ if(!line.startsWith("data:"))continue;const raw=line.slice(5).trim();
+ if(raw==="[DONE]"){doneMarker=true;break;}
+ const event=JSON.parse(raw);if(event.error)throw Error("Gateway stream error");
+ const delta=event.choices?.[0]?.delta?.content;
+ if(typeof delta==="string"&&delta){const chunk=delta.slice(0,1300-total);total+=chunk.length;if(chunk)yield chunk;if(total>=1300)return;}
+ }
+ }
+ if(!doneMarker||!total)throw Error("Incomplete stream");
+ }finally{await reader.cancel().catch(()=>undefined);reader.releaseLock();}
+ }finally{clearTimeout(timer);signal.removeEventListener("abort",cancel);ctrl.abort();}
+}
