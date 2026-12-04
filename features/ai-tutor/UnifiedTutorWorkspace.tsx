@@ -3,6 +3,7 @@ import {learningProgress} from "./learningProgress";
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import {supabase} from "@/app/lib/supabase";
+import TutorReply from "./TutorReply";
 import AttachmentPreview from "./AttachmentPreview";
 import LearnerUsagePanel from "./LearnerUsagePanel";
 import SpokenReply from "./SpokenReply";
@@ -111,13 +112,13 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
     while (outgoing.length > 1 && (outgoing.reduce((n,m) => n + m.content.length, 0) > 7500 || new TextEncoder().encode(payload()).length > 12000)) outgoing = outgoing.slice(2);
     try {
       const token=liveEnabled?(await supabase.auth.getSession()).data.session?.access_token:undefined;
-      if(liveEnabled&&!token)throw Error("Pilot sign-in required");
+      if(liveEnabled&&!token){setError("Please sign in to Fountain Prep before asking AYO. Your question has been retained.");return;}
       const response = await fetch("/api/ai-tutor-preview/unified", {
         method: "POST", credentials: "same-origin", cache: "no-store",
         headers: { "Content-Type": "application/json", ...(token?{Authorization:"Bearer "+token}:{}) },
         body: payload(),
       });
-      if (!response.ok) throw new Error("Preview request could not be validated.");
+      if (!response.ok) {setError(response.status===401?"Your session has expired. Please sign in again.":response.status===403?"This account is not authorised for the AI pilot.":response.status===429?"Your AI request allowance has been reached. Please try again later.":"AYO is temporarily unavailable. Your question has been retained.");return;}
       const data = await response.json();
       if (data.context !== contextKey(context) || data.mode !== mode) throw new Error("Unexpected preview response.");
       if (data.status === "answered" && data.live === true && liveEnabled && typeof data.response === "string" && data.response.trim()) {
@@ -190,7 +191,7 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
           {voiceEnabled && liveEnabled && <label className="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" checked={voiceTurn} onChange={e=>setVoiceTurn(e.target.checked)}/> Voice conversation mode (push to talk)</label>}
           {history.length > 0 && <div className="mt-5 space-y-3" aria-live="polite">
             {history.map((message,index) => <div key={index} className={"rounded-xl p-4 text-sm leading-6 whitespace-pre-wrap break-words " + (message.role === "user" ? "bg-violet-700 text-white ml-6" : "bg-slate-100 mr-6")}>
-              <p className="mb-1 text-xs font-bold">{message.role === "user" ? "You" : "AYO"}</p>{message.content}
+              <p className="mb-1 text-xs font-bold">{message.role === "user" ? "You" : "AYO"}</p>{message.role === "assistant" ? <TutorReply text={message.content}/> : message.content}
               {voiceEnabled && message.role==="assistant" && (!voiceTurn || index===history.length-1) && <SpokenReply key={message.content} text={message.content} context={context}/>}
             </div>)}
             <button type="button" disabled={busy} onClick={() => {setHistory([]);setDraft("");setError("");setNotice("");}} className="text-sm font-semibold text-violet-700">Start a new conversation</button>
