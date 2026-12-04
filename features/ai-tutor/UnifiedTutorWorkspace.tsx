@@ -7,6 +7,7 @@ import TutorReply from "./TutorReply";
 import AttachmentPreview from "./AttachmentPreview";
 import LearnerUsagePanel from "./LearnerUsagePanel";
 import LanguageCourse, { type LanguageLesson } from "./LanguageCourse";
+import DeviceReadAloud from "./DeviceReadAloud";
 import SpokenReply from "./SpokenReply";
 import VoiceRecordingPreview from "./VoiceRecordingPreview";
 import { buildLearningPlan } from "./unifiedLearningPlan";
@@ -340,7 +341,9 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
             {history.map((message,index) => <div key={index} className={"rounded-xl p-4 text-sm leading-6 whitespace-pre-wrap break-words " + (message.role === "user" ? "bg-violet-700 text-white ml-6" : "bg-slate-100 mr-6")}>
               <p className="mb-1 text-xs font-bold">{message.role === "user" ? "You" : "AYO"}</p>{message.role === "assistant" ? <TutorReply text={message.content}/> : message.content}
               {message.role === "assistant" && <button type="button" className="mt-2 text-xs font-semibold text-violet-700" onClick={() => void copyAnswer(index, message.content)}>{copied === index ? "Copied" : "Copy answer"}</button>}
-              {voiceEnabled && message.role==="assistant" && (!voiceTurn || index===history.length-1) && <SpokenReply key={message.content} text={message.content} context={context} playOnLoad={voiceTurn}/>}
+              {message.role === "assistant" && (voiceEnabled && (!voiceTurn || index === history.length - 1)
+                ? <SpokenReply key={message.content} text={message.content} context={context} playOnLoad />
+                : <DeviceReadAloud key={message.content} text={message.content} context={context} />)}
             </div>)}
             {liveTurn && <div className="space-y-3">
               <div className="ml-6 whitespace-pre-wrap break-words rounded-xl bg-violet-700 p-4 text-sm text-white"><p className="mb-1 text-xs font-bold">You</p>{liveTurn.question}</div>
