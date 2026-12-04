@@ -959,7 +959,7 @@ export default function AdminDashboardPage() {
         <div className="sectionHeader">
           <div>
             <p className="sectionEyebrow">
-              Today's Operations
+              Today&apos;s Operations
             </p>
 
             <h2>
@@ -1359,6 +1359,13 @@ export default function AdminDashboardPage() {
         </div>
 
         <div className="quickGrid">
+          {process.env.NEXT_PUBLIC_VERCEL_ENV === 'preview' &&
+            process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_REF === 'feature/unified-ai-tutor' &&
+            <Link href="/ai-tutor-preview/admin/usage" className="quickCard">
+              <span>AI Operations</span>
+              <h3>AYO usage monitor</h3>
+              <p>Review daily platform and feature allowances.</p>
+            </Link>}
           {adminActions.map(
             (item) => (
               <Link

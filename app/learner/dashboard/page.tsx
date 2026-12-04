@@ -1,6 +1,9 @@
 'use client'
 
 import Link from 'next/link'
+import ProfessionalProjectPanel from '@/features/ai-tutor/ProfessionalProjectPanel'
+import SavedLearningProgress from '@/features/ai-tutor/SavedLearningProgress'
+import AcademyAccessPanel from '@/features/ai-tutor/AcademyAccessPanel'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '../../lib/supabase'
@@ -122,8 +125,7 @@ export default function LearnerDashboardPage() {
             <h1>Welcome, {fullName}.</h1>
 
             <p className="hero-copy">
-              Manage your private language lessons, tutors, bookings and
-              learning progress from one place.
+              Manage your lessons, tutors, bookings and explore professional learning from one place.
             </p>
           </div>
 
@@ -159,6 +161,11 @@ export default function LearnerDashboardPage() {
 
         {learner ? (
           <>
+            {process.env.NEXT_PUBLIC_VERCEL_ENV === 'preview' &&
+              process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_REF === 'feature/unified-ai-tutor' &&
+              <SavedLearningProgress key={'ayo-' + learner.id} />}
+            <AcademyAccessPanel key={learner.id} studentId={learner.id} />
+            <ProfessionalProjectPanel key={'project-'+learner.id} studentId={learner.id} />
             <section className="summary-grid">
               <article className="summary-card">
                 <span>Language</span>
@@ -191,6 +198,18 @@ export default function LearnerDashboardPage() {
             </section>
 
             <section className="action-grid">
+              <Link href="/professional-education" className="action-card">
+                <span>💼</span>
+                <h2>Professional Education</h2>
+                <p>Explore ten career pathways, free foundational lessons and workplace exercises.</p>
+                <strong>Explore career learning →</strong>
+              </Link>
+              <Link href="/interview-centre" className="action-card">
+                <span>🎙️</span>
+                <h2>Interview Centre</h2>
+                <p>Practise role-specific interview questions and review your answers.</p>
+                <strong>Start mock interview →</strong>
+              </Link>
               <Link
                 href={`/subjects?studentId=${learner.id}`}
                 className="action-card featured"
