@@ -266,9 +266,9 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
 
   const canSendVoice = voiceEnabled && liveEnabled;
   const opener = context.kind === "language" && context.language === "spanish"
-    ? { line: "¡Hola! ¿Cómo estás?", meaning: "Hello! How are you?" }
+    ? { line: "¡Hola! ¿Cómo estás?", meaning: "Hello! How are you?", audio: "/audio/ayo/spanish-greeting.mp3" }
     : context.kind === "language" && context.language === "mandarin"
-      ? { line: "你好！你好吗？", meaning: "Hello! How are you?", pronunciation: "Nǐ hǎo! Nǐ hǎo ma?" }
+      ? { line: "你好！你好吗？", meaning: "Hello! How are you?", pronunciation: "Nǐ hǎo! Nǐ hǎo ma?", audio: "/audio/ayo/mandarin-greeting.mp3" }
       : null;
   return (
     <main className="min-h-screen bg-[#faf9fd] px-4 py-8 text-slate-900 sm:px-8 sm:py-12">
@@ -363,7 +363,10 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
             <p className="mt-1 text-lg font-semibold">{opener.line}</p>
             {opener.pronunciation && <p className="mt-1 text-sm">{opener.pronunciation}</p>}
             <details className="mt-2 text-sm"><summary className="cursor-pointer">English meaning</summary><p>{opener.meaning}</p></details>
-            {canSendVoice ? <SpokenReply text={opener.line} context={context} playOnLoad /> : <DeviceReadAloud text={opener.line} context={context} />}
+            <div className="mt-3">
+              <p className="mb-1 text-sm font-semibold">Listen to AYO</p>
+              <audio key={opener.audio} aria-label="Listen to AYO’s greeting" controls preload="metadata" src={opener.audio} className="w-full max-w-xs" />
+            </div>
           </div>}
           {(history.length > 0 || liveTurn) && <div className="mt-5 space-y-3">
             {history.map((message,index) => <div key={index} className={"rounded-xl p-4 text-sm leading-6 whitespace-pre-wrap break-words " + (message.role === "user" ? "bg-violet-700 text-white ml-6" : "bg-slate-100 mr-6")}>
@@ -395,7 +398,7 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
           {context.kind === "language" && (canSendVoice ? <details key={contextKey(context)} className="mt-3 rounded-xl border border-violet-200 p-3" onToggle={event => setVoiceOpen(event.currentTarget.open)}>
             <summary className="cursor-pointer text-sm font-semibold text-violet-800">Use microphone</summary>
             {voiceOpen && <VoiceRecordingPreview context={context} voiceEnabled key={sessionVersion + ":" + contextKey(context)} disabled={busy} onSend={sendVoice} />}
-          </details> : <p className="mt-3 text-sm text-slate-600">Voice recording is unavailable in this preview. Type your turn here and use Listen to AYO for playback with an installed device voice.</p>)}
+          </details> : <p className="mt-3 text-sm text-slate-600">Voice recording is unavailable in this preview. Type your turn here. New replies can be read aloud if your device has an offline voice.</p>)}
           <p className="mt-4 text-xs leading-5 text-slate-500">{localMemoryEnabled ? "Local memory pilot. Sign in to load saved assessments. AI chat and voice are disabled." : liveEnabled ? "Restricted AI preview. Replies may be inaccurate. Chat text stays in this tab. Enrolled learners can save activity and assessment results. Voice is separately restricted." : "Validation-only preview. No AI replies, voice generation or saved learner history."} Use fictional examples only; do not enter personal details.</p>
           {notice && <p role="status" className="mt-3 rounded-xl bg-violet-50 p-3 text-sm text-violet-900">{notice}</p>}
           {error && <p role="alert" className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{error}</p>}
