@@ -30,7 +30,7 @@ export default function InterviewCentre(){
    return ()=>{active.current=false;stream.current?.getTracks().forEach(t=>t.stop());if("speechSynthesis" in window)window.speechSynthesis.cancel();};
  },[]);
  useEffect(()=>{if(camera && video.current)video.current.srcObject=stream.current;},[camera,started,index]);
- const technical=[...roles[role].slice(1),extraQuestions[role][0],extraQuestions[role][2]];
+ const technical:string[]=[...roles[role].slice(1),extraQuestions[role][0],extraQuestions[role][2]];
  const pool=mode==="technical"?technical:mode==="competency"?[...generalQuestions]:[generalQuestions[0],...technical,...generalQuestions.slice(1)];
  const questions=session;
  function guidance(q:string){const g=generalQuestions.findIndex(x=>x===q);if(g>=0)return generalGuidance[g];const t=technical.indexOf(q);return t<0?"Explain your approach and evidence.":t<3?roleGuidance[role][t]:extraQuestions[role][t===3?1:3];}
