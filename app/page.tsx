@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 
 import SupportWidget from "./components/SupportWidget";
+import UnifiedLearningHero from "./components/home-v3/UnifiedLearningHero";
 import HomeHero from "./components/home-v3/HomeHero";
 import ChooseLearningMode from "./components/home-v3/ChooseLearningMode";
 import LiveTutorPaths from "./components/home-v3/LiveTutorPaths";
@@ -127,9 +128,9 @@ function WelcomeBanner() {
 export default function HomePage() {
   return (
     <main>
-      <HomeHero />
+      {process.env.NEXT_PUBLIC_VERCEL_ENV === "preview" && process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_REF === "feature/unified-ai-tutor" ? <UnifiedLearningHero /> : <HomeHero />}
       <ChooseLearningMode />
-      <LiveTutorPaths />
+      <div id="live-learning"><LiveTutorPaths /></div>
       <SelfPacedAcademies />
       <section className="mx-auto max-w-6xl px-6 py-12"><div className="rounded-3xl bg-purple-950 p-8 text-white sm:p-12"><p className="text-sm font-semibold uppercase tracking-widest text-purple-200">Professional Education</p><h2 className="mt-3 text-3xl font-bold">Prepare for your next career opportunity.</h2><p className="mt-3 max-w-2xl text-purple-100">Explore career pathways and practise job interviews for free. No account required.</p><a href="/professional-education" className="mt-6 inline-block rounded-xl bg-white px-5 py-3 font-semibold text-purple-900">Explore Career Academy →</a></div></section>
       <WhyParentsChoose />
@@ -137,7 +138,7 @@ export default function HomePage() {
       <Countries />
       <FinalCTA />
       <SupportWidget />
-      <WelcomeBanner />
+      {!(process.env.NEXT_PUBLIC_VERCEL_ENV === "preview" && process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_REF === "feature/unified-ai-tutor") && <WelcomeBanner />}
     </main>
   );
 }
