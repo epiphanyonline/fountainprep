@@ -3,7 +3,7 @@ import { buildSnapshot } from "@/features/ai-tutor/unifiedMemoryPersistence";
 import { contextKey } from "@/features/ai-tutor/learningContext";
 import { textPilotAccess } from "@/features/ai-tutor/textPilotAccess";
 import { handleUnifiedPreviewRequest, unifiedLiveAllowed } from "@/features/ai-tutor/unifiedPreviewBoundary";
-import { queryTutorGateway } from "@/features/ai-tutor/tutorGateway";
+import { queryTutorGateway, streamTutorGateway } from "@/features/ai-tutor/tutorGateway";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -40,6 +40,10 @@ export async function POST(request: Request): Promise<Response> {
           context_key:contextKey(input.context),mode:input.mode,
         });
         if(error)throw Error("Learning activity could not be recorded");
+      },async function*(prompt,messages,signal){
+        const {data,error}=await db.rpc("ayo_reserve_pilot_usage",{p_user_id:userId,p_feature:"text"});
+        if(error||data!==true)throw Error("Quota unavailable");
+        yield* streamTutorGateway(prompt,messages,signal);
       });
     }catch{return Response.json({error:"not_authorised"},{status:403,headers:{"Cache-Control":"no-store"}});}
   }
