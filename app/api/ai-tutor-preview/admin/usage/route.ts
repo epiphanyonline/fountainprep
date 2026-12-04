@@ -14,7 +14,12 @@ export async function GET(request:Request){
  try{
  const {data,error}=await createClient(url,anon,opts).auth.getUser(token);
  if(error||!data.user||data.user.is_anonymous||!(process.env.AYO_USAGE_ADMINS??"").split(",").map(v=>v.trim()).includes(data.user.id))return reply(403,{error:"not_authorised"});
- const day=new Date().toISOString().slice(0,10);
+ const today=new Date().toISOString().slice(0,10);
+ const day=new URL(request.url).searchParams.get("day")??today;
+ const selected=Date.parse(day+"T00:00:00Z");
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(selected)||new Date(selected).toISOString().slice(0,10)!==day||day>today){
+  return reply(400,{error:"invalid_day"});
+ }
  const result=await createClient(url,key,opts).from("ayo_pilot_usage").select("scope,used").eq("day",day).in("scope",["global","feature:text","feature:voice","feature:vision"]);
  if(result.error)return reply(503,{error:"usage_unavailable"});
  return reply(200,{day,timezone:"UTC",...pilotUsageSummary(result.data??[])});

@@ -1,10 +1,10 @@
 "use client";
-import {useEffect,useRef,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
 import {supabase} from "@/app/lib/supabase";
 import type {LearningContext} from "./learningContext";
 import {MAX_VOICE_SECONDS,MAX_VOICE_BYTES,validateRecording} from "./unifiedVoice";
 
-/** Local microphone rehearsal only: no upload, transcription or persistent storage. */
+/** Keep recording local until the learner explicitly requests transcription. */
 export default function VoiceRecordingPreview({onDraft,disabled=false,voiceEnabled=false,context}:{onDraft?:(text:string)=>void;disabled?:boolean;voiceEnabled?:boolean;context:LearningContext}){
  const [status,setStatus]=useState("Ready");
  const [phase,setPhase]=useState<"idle"|"requesting"|"recording">("idle");
@@ -18,20 +18,20 @@ export default function VoiceRecordingPreview({onDraft,disabled=false,voiceEnabl
  const timer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const generation=useRef(0);
  const objectUrl=useRef("");
- function release(){
+ const release=useCallback(()=>{
   if(timer.current!==null)clearTimeout(timer.current);
   timer.current=null;
   stream.current?.getTracks().forEach(t=>t.stop());stream.current=null;
- }
- function clear(){
+ },[]);
+ const clear=useCallback(()=>{
   generation.current++;
   pending.current?.abort();pending.current=null;recording.current=null;
   if(active.current?.state==="recording")active.current.stop();
   active.current=null;release();
   if(objectUrl.current)URL.revokeObjectURL(objectUrl.current);
   objectUrl.current="";
- }
- useEffect(()=>()=>clear(),[]);
+ },[release]);
+ useEffect(()=>clear,[clear]);
  async function start(){
   if(phase!=="idle")return;
   clear();setAudio("");setTranscript("");setPhase("requesting");setStatus("Requesting microphone permission…");
@@ -79,7 +79,7 @@ export default function VoiceRecordingPreview({onDraft,disabled=false,voiceEnabl
   finally{if(id===generation.current){pending.current=null;setTranscribing(false);}}
  }
  return <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5">
-  <h2 className="font-semibold">Microphone rehearsal</h2>
+  <h2 className="font-semibold">{voiceEnabled?"Record a question for AYO":"Microphone rehearsal"}</h2>
   <p className="mt-2 text-sm text-slate-600">{voiceEnabled?"Use fictional examples only. Audio is sent to the transcription provider only when you select Transcribe.":"Local recording only. Use fictional examples. No transcription or AI upload."}</p>
   <div className="mt-3 flex flex-wrap gap-3">
    <button type="button" disabled={disabled||transcribing||phase!=="idle"} onClick={()=>void start()} className="rounded-lg bg-violet-700 px-4 py-2 text-white disabled:opacity-50">Record</button>

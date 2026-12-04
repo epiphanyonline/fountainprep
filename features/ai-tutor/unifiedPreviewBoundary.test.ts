@@ -42,7 +42,10 @@ describe("unified live provider gates", () => {
     expect(provider).not.toHaveBeenCalled();
   });
   it("routes the selected language and history to the provider", async () => {
-    const provider = vi.fn(async (_prompt:string, _messages:readonly unknown[]) => "Hola means hello.");
+    const provider = vi.fn(async (..._request: [string, readonly unknown[]]) => {
+      expect(_request).toHaveLength(2);
+      return "Hola means hello.";
+    });
     const messages = [...body.messages,{role:"assistant",content:"Hola."},{role:"user",content:"What does it mean?"}];
     const result = await handleUnifiedPreviewRequest(request({...body,messages}), active, provider);
     expect(await result.json()).toMatchObject({status:"answered",live:true,response:"Hola means hello."});
@@ -57,5 +60,57 @@ describe("unified live provider gates", () => {
     const failed = await handleUnifiedPreviewRequest(request(),active,provider);
     expect(failed.status).toBe(502);
     expect(await failed.text()).not.toContain("private provider detail");
+  });
+});
+
+describe("streaming response", () => {
+  const live = { ...settings, enabled: true, budgetApproved: true, accessVerified: true };
+  const fallback = vi.fn(async () => "Fallback answer");
+
+  function streamRequest() {
+    const input = request();
+    input.headers.set("accept", "application/x-ndjson");
+    return input;
+  }
+
+  it("sends the first delta before completion and records one completed exchange", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const completed = vi.fn(async () => {});
+    const result = await handleUnifiedPreviewRequest(streamRequest(), live, fallback, undefined, completed,
+      async function* () {
+        yield "First";
+        await gate;
+        yield " second";
+      });
+    const reader = result.body!.getReader();
+    expect(new TextDecoder().decode((await reader.read()).value)).toBe('{"delta":"First"}\n');
+    expect(completed).not.toHaveBeenCalled();
+    release();
+    expect(new TextDecoder().decode((await reader.read()).value)).toBe('{"delta":" second"}\n');
+    const terminal = new TextDecoder().decode((await reader.read()).value);
+    expect(JSON.parse(terminal)).toMatchObject({ status: "answered", live: true });
+    expect(fallback).not.toHaveBeenCalled();
+    expect(completed).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancels the provider when the reader stops and skips the completed exchange", async () => {
+    const completed = vi.fn(async () => {});
+    let stopped!: () => void;
+    const providerStopped = new Promise<void>(resolve => { stopped = resolve; });
+    const result = await handleUnifiedPreviewRequest(streamRequest(), live, fallback, undefined, completed,
+      async function* (...[, , signal]) {
+        try {
+          yield "Partial";
+          if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener("abort", () => resolve(), { once: true }));
+        } finally {
+          stopped();
+        }
+      });
+    const reader = result.body!.getReader();
+    await reader.read();
+    await reader.cancel();
+    await providerStopped;
+    expect(completed).not.toHaveBeenCalled();
   });
 });

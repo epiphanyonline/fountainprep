@@ -51,15 +51,16 @@ function record(value: unknown): value is Record<string, unknown> {
 }
 
 /** GET is a no-spend availability check, not a text generation. */
-export async function getEligibleTutorModel(): Promise<string> {
+export async function getEligibleTutorModel(signal?: AbortSignal): Promise<string> {
   const token = await oidcToken();
+  signal?.throwIfAborted();
   if (cached && Date.now() < cached.expiresAt) return cached.model;
 
   const ctrl = new AbortController();
   const timeout = setTimeout(() => ctrl.abort(), 8000);
   try {
     const response = await fetch(`${GATEWAY}/models?include_availability`, {
-      method: "GET", cache: "no-store", signal: ctrl.signal,
+      method: "GET", cache: "no-store", signal: signal ? AbortSignal.any([signal, ctrl.signal]) : ctrl.signal,
       headers: { Authorization: `Bearer ${token}` },
     });
     if (!response.ok) throw new Error("Model eligibility unavailable");
@@ -120,7 +121,8 @@ export async function queryTutorGateway(
 
 /** Genuine upstream SSE streaming, bounded and cancellable. */
 export async function* streamTutorGateway(prompt:string,messages:readonly TutorChatMessage[],signal:AbortSignal):AsyncGenerator<string>{
- const token=await oidcToken(),model=await getEligibleTutorModel();
+ const token=await oidcToken(),model=await getEligibleTutorModel(signal);
+ signal.throwIfAborted();
  const ctrl=new AbortController();
  const cancel=()=>ctrl.abort();
  signal.addEventListener("abort",cancel,{once:true});if(signal.aborted)cancel();

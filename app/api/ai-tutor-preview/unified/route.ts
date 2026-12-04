@@ -2,7 +2,7 @@ import { assessmentTeachingContext } from "@/features/ai-tutor/assessmentTeachin
 import { buildSnapshot } from "@/features/ai-tutor/unifiedMemoryPersistence";
 import { contextKey } from "@/features/ai-tutor/learningContext";
 import { textPilotAccess } from "@/features/ai-tutor/textPilotAccess";
-import { handleUnifiedPreviewRequest, unifiedLiveAllowed } from "@/features/ai-tutor/unifiedPreviewBoundary";
+import { handleUnifiedPreviewRequest, TutorQuotaUnavailable, unifiedLiveAllowed } from "@/features/ai-tutor/unifiedPreviewBoundary";
 import { queryTutorGateway, streamTutorGateway } from "@/features/ai-tutor/tutorGateway";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,10 +22,10 @@ export async function POST(request: Request): Promise<Response> {
       let enrollmentId:string|undefined;
       return handleUnifiedPreviewRequest(request,settings,async(prompt,messages)=>{
         const {data,error}=await db.rpc("ayo_reserve_pilot_usage",{p_user_id:userId,p_feature:"text"});
-        if(error||data!==true)throw Error("Quota unavailable");
+        if(error||data!==true)throw new TutorQuotaUnavailable();
         return queryTutorGateway(prompt,messages);
       },async input=>{
-        if(process.env.AYO_HOSTED_MEMORY_ENABLED!=="true")return "";
+        if(process.env.AYO_HOSTED_MEMORY_ENABLED!=="true" || !(process.env.AYO_HOSTED_MEMORY_USERS??"").split(",").some(id=>id.trim()===userId))return "";
         const {data:enrollment,error}=await db.from("ayo_memory_pilot_enrollment").select("enrollment_id").eq("user_id",userId).maybeSingle();
         if(error||!enrollment)return "";
         enrollmentId=enrollment.enrollment_id;
@@ -41,8 +41,9 @@ export async function POST(request: Request): Promise<Response> {
         });
         if(error)throw Error("Learning activity could not be recorded");
       },async function*(prompt,messages,signal){
+        signal.throwIfAborted();
         const {data,error}=await db.rpc("ayo_reserve_pilot_usage",{p_user_id:userId,p_feature:"text"});
-        if(error||data!==true)throw Error("Quota unavailable");
+        if(error||data!==true)throw new TutorQuotaUnavailable();
         yield* streamTutorGateway(prompt,messages,signal);
       });
     }catch{return Response.json({error:"not_authorised"},{status:403,headers:{"Cache-Control":"no-store"}});}

@@ -51,3 +51,34 @@ export const LANGUAGE_LABELS: Record<Language, string> = {
 export const SUBJECT_LABELS: Record<Subject, string> = {
   mathematics: "Mathematics", english: "English", science: "Science", "financial-literacy": "Financial literacy", "professional-education": "Professional Education", other: "Other subject",
 };
+
+
+const entryContexts = {
+  exam: { kind: "exam", track: "jamb-maths" },
+  language: { kind: "language", language: "yoruba", level: "foundation" },
+  homework: { kind: "homework", subject: "mathematics" },
+  finance: { kind: "general", subject: "financial-literacy" },
+  professional: { kind: "general", subject: "professional-education" },
+  general: { kind: "general", subject: "science" },
+} as const satisfies Record<string, LearningContext>;
+
+export type LearningEntry = keyof typeof entryContexts;
+
+export function learningEntryContext(entry: unknown): LearningContext {
+  return typeof entry === "string" && Object.hasOwn(entryContexts, entry)
+    ? entryContexts[entry as LearningEntry] : entryContexts.exam;
+}
+
+export function learningEntry(context: LearningContext): LearningEntry {
+  if (context.kind !== "general") return context.kind;
+  if (context.subject === "financial-literacy") return "finance";
+  if (context.subject === "professional-education") return "professional";
+  return "general";
+}
+
+export function learningContextLabel(context: LearningContext): string {
+  if (context.kind === "exam") return EXAM_LABELS[context.track];
+  if (context.kind === "language") return LANGUAGE_LABELS[context.language];
+  const subject = SUBJECT_LABELS[context.subject];
+  return context.kind === "homework" ? subject + " homework" : subject;
+}

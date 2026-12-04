@@ -9,6 +9,8 @@ export function unifiedLiveAllowed(settings: { environment?: string; branch?: st
   return isUnifiedPreview(settings.environment, settings.branch) &&
     settings.enabled === true && settings.budgetApproved === true && settings.accessVerified === true;
 }
+export class TutorQuotaUnavailable extends Error {}
+
 const MAX_BYTES = 12000;
 function reply(status: number, body: object): Response {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -70,13 +72,14 @@ export async function handleUnifiedPreviewRequest(
         async start(controller){
           const send=(value:object)=>controller.enqueue(encoder.encode(JSON.stringify(value)+"\n"));
           try{
+            ctrl.signal.throwIfAborted();
             let total=0;
             for await(const delta of streamProvider(prompt,input.messages,ctrl.signal)){
               if(ctrl.signal.aborted)break;
               const chunk=delta.slice(0,MAX_RESPONSE_CHARS-total);total+=chunk.length;if(chunk)send({delta:chunk});if(total>=MAX_RESPONSE_CHARS)break;
             }
             if(!ctrl.signal.aborted){if(!total)throw Error("Empty reply");if(onCompleted)await onCompleted(input).catch(()=>undefined);send({status:"answered",...metadata,live:true});}
-          }catch{if(!ctrl.signal.aborted)send({error:"model_unavailable"});}
+          }catch(error){if(!ctrl.signal.aborted)send({error:error instanceof TutorQuotaUnavailable?"quota_unavailable":"model_unavailable"});}
           finally{request.signal.removeEventListener("abort",abort);try{controller.close();}catch{}}
         },
         cancel(){ctrl.abort();}
@@ -87,5 +90,7 @@ export async function handleUnifiedPreviewRequest(
     if (typeof result !== "string" || !result.trim()) return reply(502, { error: "model_unavailable" });
     if (onCompleted) await onCompleted(input).catch(() => undefined);
     return reply(200, { status: "answered", ...metadata, live: true, response: result.trim().slice(0, MAX_RESPONSE_CHARS) });
-  } catch { return reply(502, { error: "model_unavailable" }); }
+  } catch (error) {
+    return error instanceof TutorQuotaUnavailable ? reply(429, { error: "quota_unavailable" }) : reply(502, { error: "model_unavailable" });
+  }
 }

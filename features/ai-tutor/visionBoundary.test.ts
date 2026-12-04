@@ -8,3 +8,23 @@ describe("vision transport",()=>{
 });
 
 it("passes decoded follow-up to provider and rejects oversized questions before quota",async()=>{const p=vi.fn(async()=> "answer");const reserve=vi.fn(async()=>true);expect((await handleVision(request(encodeURIComponent("Ṣé o lè ṣàlàyé?")),settings,async()=>true,reserve,p)).status).toBe(200);expect(p).toHaveBeenCalledWith(expect.objectContaining({question:"Ṣé o lè ṣàlàyé?"}));reserve.mockClear();p.mockClear();expect((await handleVision(request("x".repeat(701)),settings,async()=>true,reserve,p)).status).toBe(400);expect(reserve).not.toHaveBeenCalled();expect(p).not.toHaveBeenCalled();});
+
+it("passes the original PDF and recent turns to the provider on a follow-up", async () => {
+ const bytes = new TextEncoder().encode("%PDF-1.7\nStudy notes");
+ const history = [{role:"user",content:"Summarise"},{role:"assistant",content:"Notes on fractions"}];
+ const input = new Request("https://example.test/api/vision", {
+  method:"POST", body:bytes,
+  headers:{
+   origin:"https://example.test", "content-type":"application/pdf",
+   "x-learning-task":"Summarise", "x-learning-context":JSON.stringify({kind:"homework",subject:"mathematics"}),
+   "x-learning-question":encodeURIComponent("Can you explain the second example?"),
+   "x-learning-history":encodeURIComponent(JSON.stringify(history)),
+  }
+ });
+ const provider = vi.fn(async () => "The second example shows equivalent fractions.");
+ const reserve = vi.fn(async () => true);
+ const response = await handleVision(input,settings,async()=>true,reserve,provider);
+ expect(response.status).toBe(200);
+ expect(reserve).toHaveBeenCalledTimes(1);
+ expect(provider).toHaveBeenCalledWith(expect.objectContaining({kind:"pdf",bytes,history,question:"Can you explain the second example?",signal:input.signal}));
+});

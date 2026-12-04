@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import ProfessionalProjectPanel from '@/features/ai-tutor/ProfessionalProjectPanel'
+import SavedLearningProgress from '@/features/ai-tutor/SavedLearningProgress'
 import AcademyAccessPanel from '@/features/ai-tutor/AcademyAccessPanel'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
@@ -160,6 +161,9 @@ export default function LearnerDashboardPage() {
 
         {learner ? (
           <>
+            {process.env.NEXT_PUBLIC_VERCEL_ENV === 'preview' &&
+              process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_REF === 'feature/unified-ai-tutor' &&
+              <SavedLearningProgress key={'ayo-' + learner.id} />}
             <AcademyAccessPanel key={learner.id} studentId={learner.id} />
             <ProfessionalProjectPanel key={'project-'+learner.id} studentId={learner.id} />
             <section className="summary-grid">
