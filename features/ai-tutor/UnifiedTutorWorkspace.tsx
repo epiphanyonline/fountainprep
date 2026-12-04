@@ -1,5 +1,4 @@
 "use client";
-import {learningProgress} from "./learningProgress";
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import {supabase} from "@/app/lib/supabase";
@@ -7,6 +6,7 @@ import { readUnifiedReply, UNIFIED_STREAM_TYPE } from "./unifiedReplyStream";
 import TutorReply from "./TutorReply";
 import AttachmentPreview from "./AttachmentPreview";
 import LearnerUsagePanel from "./LearnerUsagePanel";
+import LanguageCourse, { type LanguageLesson } from "./LanguageCourse";
 import SpokenReply from "./SpokenReply";
 import VoiceRecordingPreview from "./VoiceRecordingPreview";
 import { buildLearningPlan } from "./unifiedLearningPlan";
@@ -19,7 +19,6 @@ const categories = [
   { entry: "exam", title: "Prepare for an exam", description: "Learn concepts and practise exam questions." },
   { entry: "language", title: "Learn a language", description: "Build vocabulary and speaking confidence." },
   { entry: "homework", title: "Help with homework", description: "Work through your assignment step by step." },
-  { entry: "finance", title: "Financial education", description: "Practise budgeting, saving and other money skills." },
   { entry: "professional", title: "Professional education", description: "Build career skills with workplace examples." },
   { entry: "general", title: "Explore a topic", description: "Study a subject at your own pace." },
 ] as const;
@@ -34,7 +33,9 @@ function starter(context: LearningContext) {
   if (context.kind === "homework") return "Show me how to approach a " + SUBJECT_LABELS[context.subject].toLowerCase() + " homework problem step by step.";
   return "Teach me a beginner-friendly concept in " + label(context).toLowerCase() + ".";
 }
-export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnabled = false, visionEnabled = false, localMemoryEnabled = false, hostedMemoryEnabled = false, initialContext }: { initialContext?: LearningContext; liveEnabled?: boolean; voiceEnabled?: boolean; visionEnabled?: boolean; localMemoryEnabled?: boolean; hostedMemoryEnabled?: boolean }) {
+export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnabled = false, visionEnabled = false, localMemoryEnabled = false, hostedMemoryEnabled = false, initialContext, languageLessons = {} }: { languageLessons?: Record<string, LanguageLesson[]>; initialContext?: LearningContext; liveEnabled?: boolean; voiceEnabled?: boolean; visionEnabled?: boolean; localMemoryEnabled?: boolean; hostedMemoryEnabled?: boolean }) {
+  const [choosing, setChoosing] = useState(!initialContext && !localMemoryEnabled);
+  const [voiceOpen, setVoiceOpen] = useState(false);
   const savedMode=localMemoryEnabled||hostedMemoryEnabled;
   const generation=useRef(0);
   const pending = useRef<AbortController | null>(null);
@@ -47,7 +48,6 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
   const [pilotPassword,setPilotPassword]=useState("");
   const [pilotStatus,setPilotStatus]=useState("");
   const [memory, setMemory] = useState(emptyMemory);
-  const [activityWindowLimited, setActivityWindowLimited] = useState(false);
   const [confirmWithdrawal, setConfirmWithdrawal] = useState(false);
   const [evidence, setEvidence] = useState<AssessmentEvidence[]>([]);
   const [feedback, setFeedback] = useState("");
@@ -76,7 +76,7 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
       setSessionVersion(previous => previous + 1);
       setLiveTurn(null); setBusy(false); setCopied(null);
       setPilotToken(""); setMemory(emptyMemory()); setEvidence([]); setHistory([]);
-      setActivityWindowLimited(false); setConfirmWithdrawal(false);
+      setConfirmWithdrawal(false);
       setFeedback(""); setDraft(""); setNotice(""); setError(""); setPilotStatus("");
     });
     return () => {
@@ -102,7 +102,7 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
   function clearPilot(){
     generation.current++;
     setPilotToken("");setMemory(emptyMemory());setEvidence([]);setFeedback("");setHistory([]);setDraft("");setPilotPassword("");
-    setLiveTurn(null);setCopied(null);setActivityWindowLimited(false);setConfirmWithdrawal(false);
+    setLiveTurn(null);setCopied(null);setConfirmWithdrawal(false);
   }
   async function savedRequest(token:string,method="GET",body?:object){
     const version=generation.current;
@@ -113,7 +113,7 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
     const data=await response.json();
     if(data.status!=="saved_progress"||!Array.isArray(data.evidence)||!Array.isArray(data.memory?.entries))throw Error("Invalid snapshot");
     if(version!==generation.current)throw Error("Session changed");
-    setMemory(data.memory);setEvidence(data.evidence);setActivityWindowLimited(data.activityWindowLimited === true);
+    setMemory(data.memory);setEvidence(data.evidence);
     return data as import("./unifiedMemoryPersistence").MemorySnapshot;
   }
   async function loadHosted(){
@@ -169,16 +169,17 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
   }
   function change(next: LearningContext) {
     if (contextKey(next) === contextKey(context)) return;
+    setVoiceOpen(false); setVoiceTurn(false);
     setLiveTurn(null); setCopied(null);
     setContext(next); setFeedback(""); setHistory([]); setDraft(""); setNotice(""); setError(""); setMode("teach");
   }
-  async function submit() {
-    if (busy || pending.current || !draft.trim() || localMemoryEnabled) return;
+  async function submit(text = draft) {
+    if (busy || pending.current || !text.trim() || localMemoryEnabled) return;
     const controller = new AbortController();
     const version = generation.current;
     pending.current = controller;
     setBusy(true); setNotice(""); setError(""); setCopied(null);
-    const message: TutorChatMessage = { role: "user", content: draft.trim() };
+    const message: TutorChatMessage = { role: "user", content: text.trim() };
     if (liveEnabled) setLiveTurn({ question: message.content, answer: "" });
     // Trim only complete exchanges from the provider context. Keep the displayed conversation.
     let outgoing = [...history.slice(-10), message];
@@ -253,8 +254,15 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
   const activity = memory.entries.find(e=>contextKey(e.context)===contextKey(context));
   const options = context.kind === "exam" ? EXAM_TRACKS.map(value => ({value, label: EXAM_LABELS[value]}))
     : context.kind === "language" ? LANGUAGES.map(value => ({value, label: LANGUAGE_LABELS[value]}))
-    : SUBJECTS.map(value => ({value, label: SUBJECT_LABELS[value]}));
+    : SUBJECTS.filter(value => value !== "financial-literacy").map(value => ({value, label: SUBJECT_LABELS[value]}));
   const selection = context.kind === "exam" ? context.track : context.kind === "language" ? context.language : context.subject;
+  function sendVoice(text: string) {
+    setDraft(text);
+    setVoiceTurn(true);
+    void submit(text);
+  }
+
+  const canSendVoice = voiceEnabled && liveEnabled;
   return (
     <main className="min-h-screen bg-[#faf9fd] px-4 py-8 text-slate-900 sm:px-8 sm:py-12">
       <div className="mx-auto max-w-4xl">
@@ -262,14 +270,14 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
           <p className="text-sm font-bold tracking-wide text-violet-800">FOUNTAIN PREP <span className="font-normal text-slate-500"> / AYO</span></p>
           <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs text-slate-600">Development preview</span>
         </header>
-        <section className="py-9 text-center sm:py-12">
+        {choosing && <section className="py-9 text-center sm:py-12">
           <div aria-hidden="true" className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-700 text-xl font-bold text-white">A</div>
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">What would you like to learn today?</h1>
           <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-slate-600 sm:text-base">One learning companion for your exams, languages, homework and everyday curiosity.</p>
-        </section>
-        {(liveEnabled || voiceEnabled || visionEnabled) && !localMemoryEnabled && <LearnerUsagePanel key={sessionVersion}/>}
-        {hostedMemoryEnabled && <section className="mb-5 rounded-2xl border border-violet-200 bg-white p-5">
-          <h2 className="font-semibold">Saved learning progress</h2>
+        </section>}
+        {!choosing && (liveEnabled || voiceEnabled || visionEnabled) && !localMemoryEnabled && <LearnerUsagePanel key={sessionVersion}/>}
+        {!choosing && hostedMemoryEnabled && <details className="mb-5 rounded-2xl border border-violet-200 bg-white p-5">
+          <summary className="cursor-pointer font-semibold">Saved learning progress</summary>
           <p className="text-sm">Use your enrolled Fountain Prep account to load assessment results and AYO activity.</p>
           <div className="mt-3 flex flex-wrap gap-3">
             <button disabled={busy} onClick={()=>void loadHosted()} className="rounded bg-violet-700 p-2 text-white">Load or refresh saved progress</button>
@@ -281,7 +289,7 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
             <button type="button" disabled={busy} className="text-sm underline" onClick={()=>setConfirmWithdrawal(false)}>Cancel</button>
           </div>}
           <p role="status" className="mt-2 text-sm">{pilotStatus}</p>
-        </section>}
+        </details>}
         {localMemoryEnabled && <section className="mb-5 rounded-2xl border border-violet-200 bg-white p-5">
           <h2 className="font-semibold">Local saved learning progress</h2>
           {!pilotToken ? <form onSubmit={e=>{e.preventDefault();void pilotLogin();}} className="mt-3 space-y-3">
@@ -292,14 +300,19 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
           <p role="status" className="mt-2 text-sm">{pilotStatus}</p>
           <p className="text-xs text-slate-500">Synthetic accounts only. Live AI is disabled. Manage pilot withdrawal on the standalone memory pilot page.</p>
         </section>}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" aria-label="Learning categories">
-          {categories.map(item => <button key={item.entry} type="button" disabled={busy} aria-pressed={learningEntry(context) === item.entry} onClick={() => change(learningEntryContext(item.entry))}
+        {choosing ? <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" aria-label="Learning categories">
+          {categories.map(item => <button key={item.entry} type="button" disabled={busy} aria-pressed={learningEntry(context) === item.entry} onClick={() => {change(learningEntryContext(item.entry));setChoosing(false);}}
             className={"rounded-2xl border p-4 text-left transition disabled:opacity-60 " + (learningEntry(context) === item.entry ? "border-violet-500 bg-violet-50 ring-1 ring-violet-500" : "border-slate-200 bg-white hover:border-violet-300")}>
             <span className="mt-1 block font-semibold">{item.title}</span>
             <span className="mt-1 block text-sm text-slate-600">{item.description}</span>
           </button>)}
-        </div>
+          <Link href="/financial-education" className="rounded-2xl border border-slate-200 bg-white p-4 hover:border-violet-300"><strong>Financial Literacy Academy</strong><span className="mt-1 block text-sm text-slate-600">Open the existing academy</span></Link>
+        </div> : <>
         <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <h1 className="text-2xl font-bold">{label(context)}</h1>
+            <button type="button" disabled={busy} onClick={() => setChoosing(true)} className="text-sm font-semibold text-violet-800 underline">Change learning area</button>
+          </div>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <label className="text-sm font-semibold" htmlFor="learning-context">Choose your {context.kind === "language" ? "language" : "subject"}</label>
             <select id="learning-context" value={selection} disabled={busy} className="max-w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
@@ -311,12 +324,18 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
               {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
             </select>
           </div>
+          {context.kind === "language" && <LanguageCourse key={context.language} language={label(context)} lessons={languageLessons[context.language] ?? []} disabled={busy} onPractice={lesson => {
+            const examples = lesson.phrases.slice(0, 3).map(phrase => phrase.target + " (" + phrase.source + ")").join(", ");
+            setMode("practise");
+            setDraft(("Practise “" + lesson.title + "” with me. Lesson goal: " + lesson.objective + (examples ? " Lesson examples: " + examples : "") + " Give me one short exercise.").slice(0, 700));
+            setNotice(""); setError("");
+            document.getElementById("unified-message")?.focus();
+          }} />}
           <div className="mt-4 flex flex-wrap gap-2" aria-label="Teaching modes">
             {modes.map(item => <button key={item.value} type="button" disabled={busy} aria-pressed={mode === item.value}
               onClick={() => { const next = parseLearningMode(item.value); if (next) {setMode(next); setNotice("");} }}
               className={"rounded-full border px-3 py-2 text-xs font-semibold " + (mode === item.value ? "border-violet-700 bg-violet-700 text-white" : "border-slate-200 text-slate-700")}>{item.label}</button>)}
           </div>
-          {voiceEnabled && liveEnabled && <label className="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" checked={voiceTurn} onChange={e=>setVoiceTurn(e.target.checked)}/> Voice conversation mode</label>}
           {(history.length > 0 || liveTurn) && <div className="mt-5 space-y-3">
             {history.map((message,index) => <div key={index} className={"rounded-xl p-4 text-sm leading-6 whitespace-pre-wrap break-words " + (message.role === "user" ? "bg-violet-700 text-white ml-6" : "bg-slate-100 mr-6")}>
               <p className="mb-1 text-xs font-bold">{message.role === "user" ? "You" : "AYO"}</p>{message.role === "assistant" ? <TutorReply text={message.content}/> : message.content}
@@ -346,11 +365,18 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
           {notice && <p role="status" className="mt-3 rounded-xl bg-violet-50 p-3 text-sm text-violet-900">{notice}</p>}
           {error && <p role="alert" className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{error}</p>}
         </section>
-        {voiceTurn && voiceEnabled && liveEnabled && <p className="mt-5 text-sm text-slate-600">Listen to the latest reply, record your next question, review the transcript and select Ask AYO. The microphone never starts automatically.</p>}
-        <AttachmentPreview key={"attachment:"+sessionVersion+":"+contextKey(context)} context={context} enabled={visionEnabled} voiceEnabled={voiceEnabled} />
-        <VoiceRecordingPreview context={context} voiceEnabled={voiceEnabled} key={"voice:"+sessionVersion+":"+contextKey(context)} disabled={busy} onDraft={text=>{setDraft(text);setNotice("");setError("");document.getElementById("unified-message")?.focus();}} />
-        <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5">
-          <h2 className="font-semibold">Your learning activity</h2>
+        {context.kind === "language" && <details key={contextKey(context)} className="mt-4 rounded-xl border border-slate-200 bg-white p-4" onToggle={event => setVoiceOpen(event.currentTarget.open)}>
+          <summary className="cursor-pointer font-semibold">{canSendVoice ? "Speak with AYO" : "Microphone practice"}</summary>
+          {voiceOpen && <VoiceRecordingPreview context={context} voiceEnabled={canSendVoice} key={"voice:"+sessionVersion+":"+contextKey(context)} disabled={busy}
+            onSend={canSendVoice ? sendVoice : undefined}
+            onDraft={text=>{setDraft(text);setNotice("");setError("");document.getElementById("unified-message")?.focus();}} />}
+        </details>}
+        {context.kind !== "language" && <details className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
+          <summary className="cursor-pointer font-semibold">Study with an attachment</summary>
+          <AttachmentPreview key={"attachment:"+sessionVersion+":"+contextKey(context)} context={context} enabled={visionEnabled} voiceEnabled={voiceEnabled} />
+        </details>}
+        <details className="mt-4 rounded-2xl border border-slate-200 bg-white p-5">
+          <summary className="cursor-pointer font-semibold">Your learning activity</summary>
           <p className="mt-2 text-sm text-slate-600">{label(context)} · {activity?.sessions ?? 0} completed AI exchanges · {activity?.help ?? 0} requests for simpler explanations</p>
           <p className="mt-2 text-xs text-slate-500">{hostedMemoryEnabled ? "Saved hosted pilot activity when loaded. Not a measure of mastery." : localMemoryEnabled ? "Saved local pilot activity when signed in. Not a measure of mastery." : "Temporary preview activity only. Not saved to an account or a measure of mastery."}</p>
           <h3 className="mt-5 font-semibold">Quick knowledge check</h3>
@@ -367,33 +393,19 @@ export default function UnifiedTutorWorkspace({ liveEnabled = false, voiceEnable
           {feedback && <p role="status" className="mt-3 text-sm text-violet-900">{feedback}</p>}
           <p className="mt-3 text-xs text-slate-500">Original low-stakes sample questions, not official exams or proficiency scores.</p>
           {!savedMode && <button type="button" disabled={busy} onClick={()=>{setMemory(emptyMemory());setEvidence([]);setFeedback("");}} className="mt-3 text-sm text-violet-700 underline">Clear preview activity</button>}
-        </section>
-        <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5">
-          <h2 className="font-semibold">Your suggested learning plan</h2>
+        </details>
+        <details className="mt-4 rounded-2xl border border-slate-200 bg-white p-5">
+          <summary className="cursor-pointer font-semibold">Your suggested learning plan</summary>
           <p className="mt-1 text-xs text-slate-500">{hostedMemoryEnabled ? "Based on saved hosted sample activity. Not a validated proficiency assessment." : localMemoryEnabled ? "Based on saved local sample activity. Not a validated proficiency assessment." : "Based on temporary sample activity. Not a validated proficiency assessment."}</p>
           {plan.map((action,index)=><div key={action.kind+action.topic} className="mt-4 border-t border-slate-100 pt-3">
             <p className="text-sm font-semibold">{index+1}. {action.topic} · about {action.minutes} min</p>
             <p className="mt-1 text-sm text-slate-600">{action.reason}</p>
             <button type="button" disabled={busy} onClick={()=>{setMode(action.mode);setDraft(action.prompt);setNotice("");setError("");document.getElementById("unified-message")?.focus();}} className="mt-2 text-sm font-semibold text-violet-700 underline">{localMemoryEnabled ? "Prepare revision prompt (AI disabled)" : "Prepare learning request"}</button>
           </div>)}
-        </section>
-        <section className="mt-7 grid gap-3 sm:grid-cols-2">
-          <section className="rounded-2xl border border-slate-200 bg-white p-5">
-            <h2 className="font-semibold">Your learning overview</h2>
-            <p className="mt-1 text-xs text-slate-500">{hostedMemoryEnabled?"Hosted pilot assessment records":localMemoryEnabled?"Local pilot assessment records":"Current session only — not saved to your account"}</p>
-            {learningProgress({memory,evidence,activityWindowLimited}).filter(row=>row.attempted>0||row.exchanges>0).map(row=><div key={row.key} className="mt-3 border-t pt-2 text-sm"><strong>{label(row.context)}</strong><p>{row.correct} correct · {row.attempted} of {row.available} sample questions attempted · {row.exchanges} AI exchanges</p></div>)}
-            {activityWindowLimited&&<p className="mt-2 text-xs text-slate-500">Exchange totals cover recent activity.</p>}
-            {!evidence.length&&!memory.entries.length&&<p className="mt-2 text-sm">Complete a knowledge check to see your progress here.</p>}
-          </section>
-          <Link href="/professional-education" className="rounded-2xl border border-slate-200 bg-white p-5 hover:border-violet-300"><strong>Professional Education</strong><p className="mt-1 text-sm text-slate-600">Explore free job-role lessons and workplace exercises.</p></Link>
-          <Link href="/interview-centre" className="rounded-2xl border border-slate-200 bg-white p-5 hover:border-violet-300"><strong>Practise a mock interview</strong><p className="mt-1 text-sm text-slate-600">Prepare for role-specific interviews.</p></Link>
-          <Link href="/subjects" className="rounded-2xl border border-slate-200 bg-white p-5 hover:border-violet-300"><strong>Learn with a human tutor</strong><p className="mt-1 text-sm text-slate-600">Explore existing live one-to-one lessons.</p></Link>
-          <Link href="/financial-education" className="rounded-2xl border border-slate-200 bg-white p-5 hover:border-violet-300"><strong>Financial Literacy Academy</strong><p className="mt-1 text-sm text-slate-600">Explore the existing financial education pathway.</p></Link>
-        </section>
-        <div className="mt-6 flex flex-wrap gap-4 text-sm font-semibold text-violet-800">
-          <Link href="/ai-tutor-preview">Guided exam demonstration</Link>
-          <Link href="/ai-tutor-preview/chat">Original exam chat preview</Link>
-        </div>
+        </details>
+        {learningEntry(context) === "professional" ? <Link className="mt-4 inline-block text-sm font-semibold text-violet-800 underline" href="/professional-education">Explore career pathways</Link> : null}
+        {context.kind === "exam" ? <Link className="mt-4 inline-block text-sm font-semibold text-violet-800 underline" href="/ai-tutor-preview">Guided exam demonstration</Link> : null}
+        </>}
       </div>
     </main>
   );
