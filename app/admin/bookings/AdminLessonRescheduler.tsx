@@ -53,8 +53,48 @@ export default function AdminLessonRescheduler({ bookingId, tutorId, status, pay
   const [message, setMessage] = useState('')
   const [changeId, setChangeId] = useState('')
   const [syncStatus, setSyncStatus] = useState('')
+  const [recoveryChecked, setRecoveryChecked] = useState(false)
+  const [blocked, setBlocked] = useState(false)
+  const [retryable, setRetryable] = useState(false)
+  const [recoveryError, setRecoveryError] = useState('')
+  const [calendarError, setCalendarError] = useState('')
+  const [recoveryVersion, setRecoveryVersion] = useState(0)
   const [savedManual, setSavedManual] = useState<{ timezone: string; local: string; duration: number; reason: string; tutorId: string } | null>(null)
   const eligible = status === 'CONFIRMED' && paymentStatus === 'PAID'
+
+  useEffect(() => {
+    if (!open) return
+    let active = true
+    setRecoveryChecked(false)
+    setRecoveryError('')
+    async function loadRecovery() {
+      try {
+        const { data: { session } } = await supabase.auth.getSession()
+        if (!session?.access_token) throw new Error('Admin session expired. Sign in again.')
+        const response = await fetch(`/api/admin/lesson-management/sync-calendar?bookingId=${encodeURIComponent(bookingId)}`, {
+          headers: { Authorization: `Bearer ${session.access_token}` }, cache: 'no-store',
+        })
+        const result = await response.json()
+        if (!response.ok || !result.ok) throw new Error(result.error || 'Could not check Calendar recovery state.')
+        if (!active) return
+        setChangeId(result.latest?.id || '')
+        setSyncStatus(result.latest?.calendar_sync_status || '')
+        setCalendarError(result.latest?.calendar_sync_error || '')
+        setBlocked(Boolean(result.blocked))
+        setRetryable(Boolean(result.retryable))
+        setRecoveryChecked(true)
+      } catch (error) {
+        if (active) setRecoveryError(error instanceof Error ? error.message : String(error))
+      }
+    }
+    void loadRecovery()
+    return () => { active = false }
+  }, [open, bookingId, recoveryVersion])
+
+  function refreshRecovery() {
+    setRecoveryChecked(false)
+    setRecoveryVersion(v => v + 1)
+  }
 
   useEffect(() => {
     if (!open) return
@@ -102,6 +142,7 @@ export default function AdminLessonRescheduler({ bookingId, tutorId, status, pay
 
   async function save() {
     setMessage('')
+    if (!recoveryChecked || blocked) return setMessage('Resolve or check the existing Calendar synchronisation first.')
     if (!eligible) return setMessage('Only confirmed, paid lessons can be rescheduled.')
     if (!selectedTutor) return setMessage('Select a tutor.')
     if (reason.trim().length < 5) return setMessage('Enter a reason of at least five characters.')
@@ -139,17 +180,27 @@ export default function AdminLessonRescheduler({ bookingId, tutorId, status, pay
       }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : String(error))
-    } finally { setBusy(false) }
+    } finally { refreshRecovery(); setBusy(false) }
   }
 
   return (
     <div style={{ width: '100%', marginTop: 10 }}>
-      <button type="button" className="detailsButton" disabled={!eligible} onClick={() => setOpen(v => !v)}>
+      <button type="button" className="detailsButton" disabled={!eligible || busy} onClick={() => { setRecoveryChecked(false); setOpen(v => !v) }}>
         {open ? 'Close Rescheduling' : 'Change Time / Tutor'}
       </button>
       {open && <div style={{ marginTop: 12, padding: 18, border: '1px solid #ddd0f5', borderRadius: 16, background: '#faf7ff' }}>
         <h3 style={{ marginTop: 0 }}>Administrator lesson rescheduling</h3>
         <p style={{ fontSize: 13 }}>Changes one lesson only. For a recurring plan, change each occurrence separately. Existing payment and Meet link are retained.</p>
+        {!recoveryChecked && <p role="status">{recoveryError || 'Checking previous Calendar synchronisation…'} {recoveryError && <button type="button" className="detailsButton" disabled={busy} onClick={refreshRecovery}>Check Again</button>}</p>}
+        {recoveryChecked && blocked && <div role="status" style={{ marginBottom: 14 }}>
+          <p><strong>Previous Calendar update: {syncStatus || 'UNRESOLVED'}</strong></p>
+          {calendarError && <p style={{ overflowWrap: 'anywhere' }}>{calendarError}</p>}
+          {/token refresh|expired or revoked/i.test(calendarError) && <p>Google Calendar authorisation needs attention. Reconnect the platform Google account before retrying.</p>}
+          <p>The lesson is already saved. Retry Calendar only; do not submit another lesson change.</p>
+          {!retryable && <p>Calendar state needs manual reconciliation or is already processing. Check again before retrying.</p>}
+          <button type="button" className="detailsButton" disabled={busy} onClick={refreshRecovery}>Check Calendar Status</button>
+        </div>}
+        <fieldset disabled={!recoveryChecked || blocked || busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
         <label style={{ display: 'block', marginBottom: 12 }}>Tutor<br />
           <select value={selectedTutor} onChange={e => { setSelectedTutor(e.target.value); setSlotId('') }} style={{ width: '100%', padding: 10 }}>
             <option value="">Select tutor</option>
@@ -186,19 +237,20 @@ export default function AdminLessonRescheduler({ bookingId, tutorId, status, pay
         <label style={{ display: 'block', marginBottom: 12 }}>Reason for change<br />
           <textarea value={reason} onChange={e => setReason(e.target.value)} rows={2} style={{ width: '100%', padding: 10 }} placeholder="Parent requested new lesson time" />
         </label>
-        <button type="button" className="detailsButton" disabled={busy || !eligible} onClick={() => void save()}>
+        <button type="button" className="detailsButton" disabled={busy || !eligible || !recoveryChecked || blocked} onClick={() => void save()}>
           {busy ? 'Processing…' : 'Confirm Lesson Change'}
         </button>
-        {changeId && <div style={{ marginTop: 12 }}>
+        </fieldset>
+        {recoveryChecked && changeId && <div style={{ marginTop: 12 }}>
           <p><strong>Calendar:</strong> {syncStatus || 'PENDING'}</p>
-          {syncStatus !== 'SYNCED' && <button type="button" className="detailsButton" disabled={busy} onClick={async () => {
+          {retryable && <button type="button" className="detailsButton" disabled={busy} onClick={async () => {
             setBusy(true)
             try { await syncCalendar(changeId) } catch (e) { setMessage(e instanceof Error ? e.message : String(e)) }
-            finally { setBusy(false) }
+            finally { refreshRecovery(); setBusy(false) }
           }}>Retry Calendar Sync Only</button>}
         </div>}
         {changeId && <button type="button" className="detailsButton" style={{ marginLeft: 8 }} onClick={() => window.location.reload()}>Refresh Lesson List</button>}
-        {syncStatus === 'SYNCED' && savedManual && <AdminApplyRemainingLessons bookingId={bookingId} tutorId={savedManual.tutorId} timezone={savedManual.timezone} localDateTime={savedManual.local} durationMinutes={savedManual.duration} reason={savedManual.reason} />}
+        {recoveryChecked && !blocked && syncStatus === 'SYNCED' && savedManual && <AdminApplyRemainingLessons bookingId={bookingId} tutorId={savedManual.tutorId} timezone={savedManual.timezone} localDateTime={savedManual.local} durationMinutes={savedManual.duration} reason={savedManual.reason} />}
         {message && <p role="status" style={{ fontSize: 13, marginTop: 12, overflowWrap: 'anywhere' }}>{message}</p>}
       </div>}
     </div>
