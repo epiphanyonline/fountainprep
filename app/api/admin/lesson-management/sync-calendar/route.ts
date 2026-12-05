@@ -11,6 +11,37 @@ const db = createClient(url, key, { auth: { persistSession: false, autoRefreshTo
 const UUID = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 const reply = (error: string, status: number) => NextResponse.json({ ok: false, error }, { status });
 
+/** Read persistent recovery state. Never expose audit data to non-admins. */
+export async function GET(request: Request) {
+  const authorization = request.headers.get("authorization");
+  if (!authorization?.startsWith("Bearer ")) return reply("Authentication required", 401);
+  const { data: { user }, error: authError } = await db.auth.getUser(authorization.slice(7));
+  if (authError || !user) return reply("Authentication required", 401);
+  const { data: profile, error: profileError } = await db.from("user_profiles")
+    .select("role").eq("id", user.id).maybeSingle();
+  if (profileError) return reply("Could not verify admin role", 500);
+  if (profile?.role !== "ADMIN") return reply("Admin access required", 403);
+  const bookingId = new URL(request.url).searchParams.get("bookingId");
+  if (!bookingId || !UUID.test(bookingId)) return reply("Valid bookingId required", 400);
+
+  const { data: latest, error: latestError } = await db.from("lesson_booking_admin_changes")
+    .select("id,calendar_sync_status,calendar_sync_error,new_lesson_date,new_lesson_time,new_timezone")
+    .eq("booking_id", bookingId).order("created_at", { ascending: false })
+    .order("id", { ascending: false }).limit(1).maybeSingle();
+  if (latestError) return reply("Could not load calendar status", 500);
+  const { data: unresolved, error: unresolvedError } = await db.from("lesson_booking_admin_changes")
+    .select("id").eq("booking_id", bookingId)
+    .or("calendar_sync_status.neq.SYNCED,calendar_sync_status.is.null").limit(2);
+  if (unresolvedError) return reply("Could not check unresolved calendar changes", 500);
+
+  const blocked = Boolean(unresolved?.length);
+  const retryable = blocked && unresolved?.length === 1 && latest?.id === unresolved[0].id &&
+    (latest.calendar_sync_status === "PENDING" || latest.calendar_sync_status === "FAILED");
+  return NextResponse.json({ ok: true, blocked, retryable: Boolean(retryable), latest }, {
+    headers: { "Cache-Control": "private, no-store" },
+  });
+}
+
 /** POST { changeId: uuid } with Authorization: Bearer <admin token>. */
 export async function POST(request: Request) {
   const authorization = request.headers.get("authorization");
