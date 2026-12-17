@@ -20,7 +20,6 @@ export default function SupportWidget() {
   const [visitorName, setVisitorName] = useState('')
   const [visitorEmail, setVisitorEmail] = useState('')
   const [visitorPhone, setVisitorPhone] = useState('')
-  const [role, setRole] = useState('VISITOR')
   const [category, setCategory] = useState('general')
   const [subject, setSubject] = useState('')
   const [message, setMessage] = useState('')
@@ -67,22 +66,20 @@ export default function SupportWidget() {
     setStatus('Sending...')
 
     try {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
+      const { data: { session } } = await supabase.auth.getSession()
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+      if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`
 
       const res = await fetch('/api/support', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           visitorName,
           visitorEmail,
           visitorPhone,
-          role: user ? role : role || 'VISITOR',
           category,
           subject,
           message,
-          userId: user?.id ?? null,
         }),
       })
 
@@ -104,7 +101,6 @@ export default function SupportWidget() {
       setVisitorEmail('')
       setVisitorPhone('')
       setCategory('general')
-      setRole('VISITOR')
     } catch {
       setStatus('Unable to send message right now. Please try again.')
     } finally {
@@ -190,16 +186,6 @@ export default function SupportWidget() {
                   type="tel"
                   autoComplete="tel"
                 />
-
-                <select
-                  value={role}
-                  onChange={(e) => setRole(e.target.value)}
-                  aria-label="Your role"
-                >
-                  <option value="VISITOR">Visitor</option>
-                  <option value="PARENT">Parent</option>
-                  <option value="TUTOR">Tutor</option>
-                </select>
 
                 <select
                   value={category}
