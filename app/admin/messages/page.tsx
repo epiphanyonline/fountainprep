@@ -129,12 +129,16 @@ export default function AdminMessagesPage() {
 
   setNotice('Sending reply...')
 
+  const { data: { session }, error: sessionError } = await supabase.auth.getSession()
+  if (sessionError || !session?.access_token) {
+    setNotice('Your session has expired. Please sign in again.')
+    return
+  }
   const res = await fetch('/api/support/reply', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
     body: JSON.stringify({
       threadId: selectedThread.id,
-      adminUserId,
       reply: reply.trim(),
     }),
   })
