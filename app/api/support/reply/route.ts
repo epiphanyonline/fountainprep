@@ -10,11 +10,28 @@ const supabaseAdmin = createClient(
 
 export async function POST(req: Request) {
   try {
-    const { threadId, adminUserId, reply } = await req.json()
+    const authorization = req.headers.get('authorization')
+    if (!authorization?.startsWith('Bearer ')) {
+      return NextResponse.json({ error: 'Authentication required.' }, { status: 401 })
+    }
+    const { data: { user }, error: authError } = await supabaseAdmin.auth.getUser(authorization.slice(7))
+    if (authError || !user) {
+      return NextResponse.json({ error: 'Authentication required.' }, { status: 401 })
+    }
+    const { data: profile, error: profileError } = await supabaseAdmin
+      .from('user_profiles').select('role,is_active').eq('id', user.id).maybeSingle()
+    if (profileError) {
+      return NextResponse.json({ error: 'Unable to verify administrator.' }, { status: 500 })
+    }
+    if (profile?.role !== 'ADMIN' || profile.is_active !== true) {
+      return NextResponse.json({ error: 'Admin access required.' }, { status: 403 })
+    }
+    const adminUserId = user.id
+    const { threadId, reply } = await req.json()
 
-    if (!threadId || !adminUserId || !reply?.trim()) {
+    if (typeof threadId !== 'string' || typeof reply !== 'string' || !reply.trim()) {
       return NextResponse.json(
-        { error: 'Thread ID, admin ID and reply are required.' },
+        { error: 'Thread ID and reply are required.' },
         { status: 400 }
       )
     }
