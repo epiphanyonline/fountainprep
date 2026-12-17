@@ -190,6 +190,14 @@ export async function POST(
 
 
 
+    // Only the released Financial Literacy programme is sold by this endpoint.
+    if (programmeId !== "money-foundation") {
+      return NextResponse.json(
+        { error: "This programme is not available for purchase." },
+        { status: 400 },
+      );
+    }
+
     /*
 
      * For the first launch we require an authenticated
@@ -323,6 +331,15 @@ export async function POST(
      * learner. Verify ownership if a learner is supplied.
 
      */
+
+    // Every new purchase must map to the learner used by the classroom.
+    // Adult self-learners are resolved above; parents must select a learner.
+    if (!resolvedStudentId) {
+      return NextResponse.json(
+        { error: "Select a learner before purchasing this academy." },
+        { status: 400 },
+      );
+    }
 
     if (resolvedStudentId) {
 
