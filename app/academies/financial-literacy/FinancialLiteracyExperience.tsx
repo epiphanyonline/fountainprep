@@ -35,7 +35,7 @@ export default function FinancialLiteracyExperience() {
               </div>
               <div className="headingText">
                 <span className="headingEyebrow">YOUR FIRST LESSON</span>
-                <h1 id="lessonTitle">Money Is a Game <span>— Know the Rules</span></h1>
+                <h1 id="lessonTitle">Money foundations <span>— your free learning journey</span></h1>
               </div>
             </div>
 
@@ -48,6 +48,7 @@ export default function FinancialLiteracyExperience() {
               <span className="arrowCircle" aria-hidden="true">→</span>
             </Link>
 
+            <Link href="/academies/financial-literacy/start" className="returnLink">Already have access? Continue your academy →</Link>
             <div className="lessonFacts" aria-label="Lesson details">
               <span><span className="tick" aria-hidden="true">✓</span> No card required</span>
               <span><span className="tick" aria-hidden="true">✓</span> Guided by Ayo</span>
@@ -62,7 +63,7 @@ export default function FinancialLiteracyExperience() {
           tourSteps={[
             {
               selector: ".ayoLiteracyClassroom",
-              title: "Money Is a Game — Know the Rules",
+              title: "Begin your complimentary financial education journey.",
               text: "This is your complimentary foundation lesson. You can begin without payment details.",
             },
             {
@@ -102,6 +103,8 @@ export default function FinancialLiteracyExperience() {
         .startButton:hover { transform: translateY(-2px); box-shadow: 0 20px 38px rgba(107, 41, 222, .28); }
         .startButton:focus-visible, .backLink:focus-visible { outline: 3px solid #b28af7; outline-offset: 3px; }
         .arrowCircle { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; background: rgba(255, 255, 255, .16); font-size: 24px; }
+        .returnLink { display: inline-block; margin-top: 18px; font-size: 14px; font-weight: 750; color: #6d28d9; text-decoration: underline; text-underline-offset: 3px; }
+        .returnLink:focus-visible { outline: 3px solid #b28af7; outline-offset: 3px; }
         .lessonFacts { display: flex; flex-wrap: wrap; gap: 10px 22px; margin-top: 20px; color: #736581; font-size: 12px; font-weight: 650; }
         .tick { color: #7c3aed; margin-right: 4px; font-weight: 900; }
         @media (max-width: 640px) {
