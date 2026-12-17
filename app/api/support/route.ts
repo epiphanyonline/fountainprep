@@ -12,7 +12,6 @@ type SupportRequestBody = {
   visitorName?: string
   visitorEmail?: string
   visitorPhone?: string
-  role?: string
   category?: string
   subject?: string
   message?: string
@@ -23,28 +22,44 @@ export async function POST(req: Request) {
   try {
     const body = (await req.json()) as SupportRequestBody
 
-    const role = cleanText(body.role || 'VISITOR').toUpperCase()
+    let role = 'VISITOR'
+    let userId: string | null = null
     const category = cleanText(body.category || 'general')
     const subject = cleanText(body.subject)
     const message = cleanText(body.message)
-    const userId = body.userId || null
     const visitorPhone = cleanText(body.visitorPhone)
-
     let visitorName = cleanText(body.visitorName)
     let visitorEmail = cleanText(body.visitorEmail).toLowerCase()
 
-    if (userId && !visitorEmail) {
-      const { data: authUser, error: authError } =
-        await supabaseAdmin.auth.admin.getUserById(userId)
-
-      if (!authError && authUser?.user) {
-        visitorEmail = authUser.user.email || ''
-        visitorName =
-          visitorName ||
-          authUser.user.user_metadata?.full_name ||
-          authUser.user.user_metadata?.name ||
-          role
+    const authorization = req.headers.get('authorization')
+    if (authorization) {
+      if (!authorization.startsWith('Bearer ')) {
+        return NextResponse.json({ error: 'Invalid session.' }, { status: 401 })
       }
+      const { data: { user }, error: authError } = await supabaseAdmin.auth.getUser(authorization.slice(7))
+      if (authError || !user) {
+        return NextResponse.json({ error: 'Invalid session. Please sign in again.' }, { status: 401 })
+      }
+      const { data: profile, error: profileError } = await supabaseAdmin
+        .from('user_profiles').select('role,is_active').eq('id', user.id).maybeSingle()
+      if (profileError) {
+        return NextResponse.json({ error: 'Unable to verify account.' }, { status: 500 })
+      }
+      // Derive identity from the verified session, never from submitted fields.
+      userId = user.id
+      if (profile?.is_active === true && ['PARENT', 'TUTOR'].includes(profile.role)) {
+        role = profile.role
+      }
+      visitorEmail = user.email?.toLowerCase() || ''
+      visitorName = visitorName || cleanText(user.user_metadata?.full_name) || role
+    }
+    // An anonymous visitor can submit a support request but cannot attach an account ID.
+    if (!authorization && body.userId) {
+      return NextResponse.json({ error: 'Authentication required for account-linked enquiries.' }, { status: 401 })
+    }
+    if (subject.length > 200 || message.length > 5000 || visitorName.length > 150 ||
+        visitorEmail.length > 254 || visitorPhone.length > 50 || category.length > 80) {
+      return NextResponse.json({ error: 'One or more fields exceed the allowed length.' }, { status: 400 })
     }
 
     if (!subject || !message) {
