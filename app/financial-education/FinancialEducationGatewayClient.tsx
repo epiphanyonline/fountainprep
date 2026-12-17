@@ -49,6 +49,7 @@ export default function FinancialEducationGatewayClient() {
             <span><small>BEGIN YOUR LEARNING JOURNEY</small><strong>Start free lesson</strong></span>
             <span className="fpStartArrow" aria-hidden="true">→</span>
           </Link>
+          <Link href="/academies/financial-literacy/start" className="fpReturnLink">Already learning? Continue your academy →</Link>
           <p className="fpTrustLine"><span>✓ No card required</span><span>✓ Learn at your pace</span><span>✓ Certificate pathway</span></p>
         </section>
 
@@ -59,10 +60,10 @@ export default function FinancialEducationGatewayClient() {
               <span className="fpExploreIcon fpAmber" aria-hidden="true">◇</span>
               <span className="fpExploreCopy"><strong>Financial Simulation Games</strong><small>Practise decisions with fictional money, without risking your own.</small><span className="fpExploreAction">Explore simulations →</span></span>
             </Link>
-            <Link href="/academies/biography" className="fpExploreCard ayoTourBiography">
+            <div className="fpExploreCard ayoTourBiography" aria-label="Biography of Greatness, coming soon">
               <span className="fpExploreIcon" aria-hidden="true">✦</span>
-              <span className="fpExploreCopy"><strong>Biography of Greatness</strong><small>Learn from the decisions and journeys of remarkable people.</small><span className="fpExploreAction">Explore biographies →</span></span>
-            </Link>
+              <span className="fpExploreCopy"><strong>Biography of Greatness</strong><small>Learn from the decisions and journeys of remarkable people.</small><span className="fpExploreAction">Coming soon</span></span>
+            </div>
           </div>
         </section>
 
@@ -74,7 +75,7 @@ export default function FinancialEducationGatewayClient() {
             { selector: ".ayoTourLearning", title: "Your first lesson is free.", text: "Start here to experience the classroom before deciding whether to unlock the academy. No payment card is needed to begin." },
             { selector: ".fpJourney", title: "Follow your learning journey.", text: "Try your first lesson, unlock the full academy when you're ready, learn and practise, then work toward your certificate." },
             { selector: ".ayoTourSimulation", title: "Practise safely.", text: "Use fictional money to test financial decisions without putting real money at risk." },
-            { selector: ".ayoTourBiography", title: "Explore remarkable journeys.", text: "Discover the decisions, ownership and risks behind extraordinary life stories." }
+            { selector: ".ayoTourBiography", title: "Coming soon: Biography of Greatness.", text: "A future academy exploring the decisions, ownership and risks behind extraordinary life stories." }
           ]}
         />
       </section>
@@ -83,7 +84,7 @@ export default function FinancialEducationGatewayClient() {
           <Link href="/financial-education" aria-current="page"><span aria-hidden="true">⌂</span><small>Home</small></Link>
           <Link href="/academies/financial-literacy"><span aria-hidden="true">▤</span><small>Learn</small></Link>
           <Link href="/academies/financial-literacy/investment-lab"><span aria-hidden="true">◇</span><small>Practise</small></Link>
-          <Link href="/academies/biography"><span aria-hidden="true">✦</span><small>Explore</small></Link>
+          <Link href="/academies/financial-literacy/start"><span aria-hidden="true">✦</span><small>My academy</small></Link>
         </div>
       </nav>
       <style jsx global>{`
@@ -181,6 +182,8 @@ export default function FinancialEducationGatewayClient() {
           );
         }
 
+        .fpReturnLink { display: inline-block; margin: 14px 0 0; font-size: 14px; font-weight: 750; color: #6d28d9; text-decoration: underline; text-underline-offset: 3px; }
+        .fpReturnLink:focus-visible { outline: 3px solid #b28af7; outline-offset: 3px; }
         .experienceShell {
           position: relative;
           z-index: 1;
