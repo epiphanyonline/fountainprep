@@ -200,6 +200,15 @@ export default function AcademyStartClient({
             );
           }
 
+          // Preserve a Stripe return across an expired login session.
+          // Confirmation still checks the authenticated account and recorded attempt.
+          if (checkoutSessionId && (returningFromCheckout || returningFromPurchase)) {
+            nextParams.set(returningFromPurchase ? "purchase" : "subscription", "success");
+            nextParams.set("session_id", checkoutSessionId);
+          } else if (returningFromCancelledPurchase) {
+            nextParams.set("purchase", "cancelled");
+          }
+
           const nextQuery =
             nextParams.toString();
 
