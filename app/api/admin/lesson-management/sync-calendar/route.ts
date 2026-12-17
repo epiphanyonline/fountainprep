@@ -35,7 +35,7 @@ export async function GET(request: Request) {
   if (unresolvedError) return reply("Could not check unresolved calendar changes", 500);
 
   const blocked = Boolean(unresolved?.length);
-  const retryable = blocked && unresolved?.length === 1 && latest?.id === unresolved[0].id &&
+  const retryable = blocked && unresolved?.length === 1 && latest !== null && latest.id === unresolved[0].id &&
     (latest.calendar_sync_status === "PENDING" || latest.calendar_sync_status === "FAILED");
   return NextResponse.json({ ok: true, blocked, retryable: Boolean(retryable), latest }, {
     headers: { "Cache-Control": "private, no-store" },
