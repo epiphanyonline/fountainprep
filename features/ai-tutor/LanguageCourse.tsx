@@ -3,6 +3,9 @@
 import { useState } from "react";
 import { useDeviceProgress } from "./useDeviceProgress";
 import DeviceProgressControls from "./DeviceProgressControls";
+import DeviceReadAloud from "./DeviceReadAloud";
+import type { LearningContext } from "./learningContext";
+import {matchesLanguageAnswer} from "./languageAnswer";
 
 export type LanguageLesson = {
   id: string;
@@ -10,7 +13,7 @@ export type LanguageLesson = {
   unitId: string;
   title: string;
   objective: string;
-  practice?: { prompt: string; example: string };
+  practice?: { prompt: string; example: string; acceptedAnswers?: string[] };
   phrases: { source: string; target: string; pronunciation?: string; pronunciationTip?: string; nativeAudioUrl?: string }[];
 };
 
@@ -21,13 +24,15 @@ const pathway = [
   ["Advanced conversation", "Discuss complex topics, adapt register and use idioms in context"],
 ];
 
-export default function LanguageCourse({ language, lessons, disabled, onPractice }: {
+export default function LanguageCourse({ language, lessons, disabled, onPractice, context, liveEnabled = true }: {
   language: string;
   lessons: LanguageLesson[];
   disabled: boolean;
   onPractice: (lesson: LanguageLesson) => void;
+  context?: LearningContext;
+  liveEnabled?: boolean;
 }) {
-  const [index, setIndex] = useState<number | null>(null);
+  const [index, setIndex] = useState<number | null>(lessons.length ? 0 : null);
   const lesson = index === null ? undefined : lessons[index];
   const units = [...new Map(lessons.map(item => [item.unitId, item.unit])).entries()];
   const history = useDeviceProgress("language:" + language.toLowerCase(), lessons.map(item=>item.id));
@@ -58,14 +63,15 @@ export default function LanguageCourse({ language, lessons, disabled, onPractice
         <p>{phrase.source}</p>
         {phrase.pronunciationTip && <p className="text-slate-600">{phrase.pronunciationTip}</p>}
         {phrase.pronunciation && <p className="text-slate-600">{phrase.pronunciation}</p>}
-        {phrase.nativeAudioUrl && <audio aria-label={phrase.target} controls preload="none" src={phrase.nativeAudioUrl} className="mt-2 w-full max-w-xs" />}
+        {phrase.nativeAudioUrl && <audio aria-label={phrase.target} controls preload="none" src={phrase.nativeAudioUrl} className="mt-2 w-full max-w-xs" /> }
+        {!phrase.nativeAudioUrl && context && <DeviceReadAloud text={phrase.target} context={context} label="Listen to phrase (device voice)" />}
       </li>)}</ul>
-      {lesson.practice && <LanguageExercise key={lesson.id} practice={lesson.practice} onPractise={() =>
-        history.record(lesson.id, { correct: 0, total: 1 })
+      {(lesson.practice || lesson.phrases.length>0) && <LanguageExercise key={lesson.id} practice={lesson.practice??{prompt:"How do you say "+lesson.phrases[0].source+"?",example:lesson.phrases[0].target}} onPractise={correct =>
+        history.record(lesson.id, { correct: correct?1:0, total:1 })
       } />}
-      {practised.length > 0 && <p className="text-xs text-slate-600">{practised.length} of {lessons.length} lessons practised (self-review, not a marked result)</p>}
+      {practised.length > 0 && <p className="text-xs text-slate-600">{practised.length} of {lessons.length} lessons practised (authored phrase checks, not proficiency scores)</p>}
       <div className="flex flex-wrap gap-3">
-        <button type="button" disabled={disabled} className="rounded-lg bg-violet-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50" onClick={() => onPractice(lesson)}>Practise this lesson with AYO</button>
+        {liveEnabled&&<button type="button" disabled={disabled} className="rounded-lg bg-violet-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50" onClick={() => onPractice(lesson)}>Practise this lesson with AYO</button>}
         {index + 1 < lessons.length && <button type="button" disabled={disabled} className="rounded-lg border border-violet-300 px-3 py-2 text-sm" onClick={() => setIndex(index + 1)}>Next lesson</button>}
       </div>
     </div>}
@@ -80,21 +86,31 @@ export default function LanguageCourse({ language, lessons, disabled, onPractice
 
 function LanguageExercise({ practice, onPractise }: {
   practice: NonNullable<LanguageLesson["practice"]>;
-  onPractise: () => void;
+  onPractise: (correct:boolean) => void;
 }) {
-  const [answer, setAnswer] = useState("");
-  const [revealed, setRevealed] = useState(false);
-  return <div className="space-y-2 rounded-lg bg-white p-3 text-sm">
-    <h4 className="font-semibold">Use it in a conversation</h4>
-    <p>{practice.prompt}</p>
-    <label className="block">Try writing your answer
-      <input className="mt-1 block w-full rounded-lg border p-2" value={answer} maxLength={180}
-        onChange={event => { setAnswer(event.target.value); setRevealed(false); }} />
-    </label>
-    <button type="button" className="font-semibold text-violet-800 underline" onClick={() => {
-      setRevealed(true);
-      if (answer.trim()) onPractise();
-    }}>{answer.trim() ? "Compare with an example" : "Show an example"}</button>
-    {revealed && <p role="status">Example answer · <strong>{practice.example}</strong></p>}
+  const [answer,setAnswer]=useState("");
+  const [feedback,setFeedback]=useState<"correct"|"retry"|"example"|null>(null);
+  function check(){
+    if(!answer.trim())return;
+    const correct=matchesLanguageAnswer(answer,practice.example,practice.acceptedAnswers);
+    setFeedback(correct?"correct":"retry"); onPractise(correct);
+  }
+  return <div className="space-y-3 rounded-xl border border-violet-200 bg-white p-4 text-sm">
+    <h4 className="text-base font-bold text-violet-950">Your turn — conversation practice</h4>
+    <div className="rounded-lg bg-violet-50 p-3"><p className="text-xs font-semibold text-violet-800">Tutor prompt</p><p className="mt-1">{practice.prompt}</p></div>
+    <form onSubmit={e=>{e.preventDefault();check();}}>
+      <label className="block font-medium">Write your reply
+        <input className="mt-2 block w-full rounded-lg border p-3 text-base" value={answer} maxLength={180}
+          onChange={event=>{setAnswer(event.target.value);setFeedback(null)}} autoComplete="off" />
+      </label>
+      <div className="mt-3 flex flex-wrap gap-3">
+        <button type="submit" disabled={!answer.trim()} className="rounded-lg bg-violet-700 px-4 py-2 font-semibold text-white disabled:opacity-50">Check my answer</button>
+        <button type="button" className="font-semibold text-violet-800 underline" onClick={()=>setFeedback("example")}>Show model reply</button>
+      </div>
+    </form>
+    {feedback&&<div role="status" className={"rounded-lg p-3 "+(feedback==="correct"?"bg-green-50 text-green-900":"bg-slate-50 text-slate-800")}>
+      {feedback==="correct"?<p><strong>Correct!</strong> Your answer matches an accepted lesson phrase.</p>:feedback==="retry"?<p><strong>Try again.</strong> Your response does not match a phrase in this lesson. Other equivalent expressions may still be valid. Review spelling and tone marks, or show the model reply.</p>:<p>Model reply · <strong>{practice.example}</strong></p>}
+    </div>}
+    <p className="text-xs text-slate-500">This is a guided phrase check, not a live AI conversation or pronunciation assessment.</p>
   </div>;
 }

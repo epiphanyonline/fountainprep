@@ -259,7 +259,7 @@ export default function UnifiedTutorWorkspace({ globalPilot = false, liveEnabled
   const activity = memory.entries.find(e=>contextKey(e.context)===contextKey(context));
   const options = context.kind === "exam" ? EXAM_TRACKS.map(value => ({value, label: EXAM_LABELS[value]}))
     : context.kind === "language" ? LANGUAGES.map(value => ({value, label: LANGUAGE_LABELS[value]}))
-    : SUBJECTS.filter(value => value !== "financial-literacy").map(value => ({value, label: SUBJECT_LABELS[value]}));
+    : SUBJECTS.filter(value => value !== "financial-literacy" && (!globalPilot || value !== "science")).map(value => ({value, label: SUBJECT_LABELS[value]}));
   const selection = context.kind === "exam" ? context.track : context.kind === "language" ? context.language : context.subject;
   function sendVoice(text: string) {
     setDraft(text);
@@ -343,8 +343,9 @@ export default function UnifiedTutorWorkspace({ globalPilot = false, liveEnabled
             </select>
           </div>
           {studyModules && <StudyCourse key={contextKey(context)} title={context.kind === "exam" ? "Exam study and practice" : "Homework skills"} modules={studyModules}
-            onAsk={prepareTopic} disabled={busy || localMemoryEnabled} />}
-          {learningEntry(context) === "professional" && <CareerPractice globalPilot={globalPilot} disabled={busy || localMemoryEnabled} onPractise={request => {
+            onAsk={globalPilot && !liveEnabled ? undefined : prepareTopic} disabled={busy || localMemoryEnabled} />}
+          {globalPilot && learningEntry(context) === "professional" && <Link href="/global?learn=professional" className="mt-4 block rounded-xl bg-violet-700 p-4 font-semibold text-white">Start job interview preparation →</Link>}
+          {learningEntry(context) === "professional" && !globalPilot && <CareerPractice globalPilot={globalPilot} disabled={busy || localMemoryEnabled} onPractise={request => {
             setMode("practise"); setDraft(request); setNotice(""); setError("");
             document.getElementById("unified-message")?.focus();
           }} />}
@@ -359,9 +360,9 @@ export default function UnifiedTutorWorkspace({ globalPilot = false, liveEnabled
               <p className="text-sm font-semibold">You · Learner</p>
             </div>
           </div>}
-          {context.kind === "language" && <details className="mt-4">
+          {context.kind === "language" && <details className="mt-4" open={globalPilot}>
             <summary className="cursor-pointer text-sm font-semibold text-violet-800">Structured lessons</summary>
-            <LanguageCourse key={context.language} language={label(context)} lessons={languageLessons[context.language] ?? []} disabled={busy} onPractice={lesson => {
+            <LanguageCourse key={context.language} language={label(context)} lessons={languageLessons[context.language] ?? []} disabled={busy} context={context} liveEnabled={!globalPilot||liveEnabled} onPractice={lesson => {
             const examples = lesson.phrases.slice(0, 3).map(phrase => phrase.target + " (" + phrase.source + ")").join(", ");
             setMode("practise");
             setDraft(("Practise “" + lesson.title + "” with me. Lesson goal: " + lesson.objective + (examples ? " Lesson examples: " + examples : "") + " Give me one short exercise.").slice(0, 700));
@@ -402,7 +403,7 @@ export default function UnifiedTutorWorkspace({ globalPilot = false, liveEnabled
             <div ref={conversationEnd}/>
             <button type="button" disabled={busy} onClick={() => {setLiveTurn(null);setCopied(null);setHistory([]);setDraft("");setError("");setNotice("");}} className="text-sm font-semibold text-violet-700">Start a new conversation</button>
           </div>}
-          <form className="mt-5" onSubmit={event => {event.preventDefault(); void submit();}}>
+          {globalPilot&&!liveEnabled?<div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"><strong>Live AYO is not active in this pilot.</strong> Use the guided lessons and marked practice above; real conversations and pronunciation feedback require separate activation.</div>:<form className="mt-5" onSubmit={event => {event.preventDefault(); void submit();}}>
             <label htmlFor="unified-message" className="sr-only">Your learning request</label>
             <textarea id="unified-message" value={draft} disabled={busy} onChange={event => {setDraft(event.target.value); setNotice(""); setError("");}} maxLength={700} required
               placeholder={context.kind === "language" ? "Type your reply to AYO…" : "Ask AYO to explain a topic…"} className="min-h-28 w-full resize-y rounded-xl border border-slate-300 p-4 text-sm focus:border-violet-600 focus:outline-none focus:ring-1 focus:ring-violet-600"/>
@@ -411,7 +412,7 @@ export default function UnifiedTutorWorkspace({ globalPilot = false, liveEnabled
               {liveEnabled && busy && liveTurn && <button type="button" onClick={() => pending.current?.abort()} className="rounded-xl border border-violet-700 px-5 py-3 text-sm font-bold text-violet-700">Stop generation</button>}
               <button type="submit" disabled={busy || !draft.trim() || localMemoryEnabled} className="rounded-xl bg-violet-700 px-5 py-3 text-sm font-bold text-white disabled:opacity-40">{busy ? "Working…" : localMemoryEnabled ? "AI chat disabled" : liveEnabled ? "Ask AYO" : "Validate request"}</button>
             </div>
-          </form>
+          </form>}
           {context.kind === "language" && (canSendVoice ? <details key={contextKey(context)} className="mt-3 rounded-xl border border-violet-200 p-3" onToggle={event => setVoiceOpen(event.currentTarget.open)}>
             <summary className="cursor-pointer text-sm font-semibold text-violet-800">Use microphone</summary>
             {voiceOpen && <VoiceRecordingPreview context={context} voiceEnabled key={sessionVersion + ":" + contextKey(context)} disabled={busy} onSend={sendVoice} />}

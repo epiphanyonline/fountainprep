@@ -16,10 +16,10 @@ describe("academic foundation pathways", () => {
         expect(question.explanation.length).toBeGreaterThan(10);
       }
     }
-    expect(ids.size).toBe(9);
+    expect(ids.size).toBe(12);
     const more=STUDY_STAGES.flatMap(stage=>STUDY_SUBJECTS.flatMap(subject=>academicModules(stage,subject)));
-    expect(more).toHaveLength(18);
-    expect(new Set(more.map(item=>item.id)).size).toBe(18);
+    expect(more).toHaveLength(24);
+    expect(new Set(more.map(item=>item.id)).size).toBe(24);
     for(const item of more) for(const question of item.questions) expect(question.options.some(option=>option.id===question.correctId)).toBe(true);
   });
 });

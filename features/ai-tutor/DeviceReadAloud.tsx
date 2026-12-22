@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { LearningContext } from "./learningContext";
 import { voicePlan } from "./unifiedVoice";
 
-export default function DeviceReadAloud({ text, context }: { text: string; context: LearningContext }) {
+export default function DeviceReadAloud({ text, context, label = "Listen to AYO" }: { text: string; context: LearningContext; label?: string }) {
   const playback = useRef<SpeechSynthesisUtterance[] | null>(null);
   const [playing, setPlaying] = useState(false);
   const [status, setStatus] = useState("");
@@ -71,7 +71,7 @@ export default function DeviceReadAloud({ text, context }: { text: string; conte
 
   return <div className="mt-2">
     <button type="button" onClick={listen} className="rounded-lg border border-violet-200 px-3 py-2 text-sm font-semibold text-violet-800">
-      {playing ? "Stop listening" : "Listen to AYO"}
+      {playing ? "Stop listening" : label}
     </button>
     {status && <p role="status" className="mt-1 text-xs text-slate-600">{status}</p>}
   </div>;
