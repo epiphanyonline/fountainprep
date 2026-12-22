@@ -19,14 +19,16 @@ declare
  global_count integer;
  user_count integer;
  feature_count integer;
+ feature_limit integer;
 begin
  if p_user_id is null or p_feature is null or p_feature not in ('text','voice','vision') then return false; end if;
+ feature_limit := case p_feature when 'text' then 60 when 'voice' then 30 else 10 end;
  -- Serialize reservations for a UTC day; all counters change together.
  perform pg_catalog.pg_advisory_xact_lock(617230, d - date '2000-01-01');
  select used into global_count from public.ayo_pilot_usage where day=d and scope='global';
  select used into user_count from public.ayo_pilot_usage where day=d and scope=user_scope;
  select used into feature_count from public.ayo_pilot_usage where day=d and scope=feature_scope;
- if coalesce(global_count,0)>=100 or coalesce(user_count,0)>=10 or coalesce(feature_count,0)>=case p_feature when 'text' then 60 when 'voice' then 30 else 10 end then
+ if coalesce(global_count,0)>=100 or coalesce(user_count,0)>=10 or coalesce(feature_count,0)>=feature_limit then
  return false;
  end if;
  insert into public.ayo_pilot_usage(day,scope,used)
