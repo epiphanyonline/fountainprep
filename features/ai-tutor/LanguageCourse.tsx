@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useDeviceProgress } from "./useDeviceProgress";
 import DeviceProgressControls from "./DeviceProgressControls";
+import PronunciationLab from "@/app/global/PronunciationLab";
 import DeviceReadAloud from "./DeviceReadAloud";
 import type { LearningContext } from "./learningContext";
 import {matchesLanguageAnswer} from "./languageAnswer";
@@ -24,13 +25,14 @@ const pathway = [
   ["Advanced conversation", "Discuss complex topics, adapt register and use idioms in context"],
 ];
 
-export default function LanguageCourse({ language, lessons, disabled, onPractice, context, liveEnabled = true }: {
+export default function LanguageCourse({ language, lessons, disabled, onPractice, context, liveEnabled = true, globalPilot=false }: {
   language: string;
   lessons: LanguageLesson[];
   disabled: boolean;
   onPractice: (lesson: LanguageLesson) => void;
   context?: LearningContext;
   liveEnabled?: boolean;
+  globalPilot?: boolean;
 }) {
   const [index, setIndex] = useState<number | null>(lessons.length ? 0 : null);
   const lesson = index === null ? undefined : lessons[index];
@@ -66,6 +68,7 @@ export default function LanguageCourse({ language, lessons, disabled, onPractice
         {phrase.nativeAudioUrl && <audio aria-label={phrase.target} controls preload="none" src={phrase.nativeAudioUrl} className="mt-2 w-full max-w-xs" /> }
         {!phrase.nativeAudioUrl && context && <DeviceReadAloud text={phrase.target} context={context} label="Listen to phrase (device voice)" />}
       </li>)}</ul>
+      {globalPilot&&context&&lesson.phrases[0]&&<PronunciationLab key={lesson.id} context={context} phrase={lesson.phrases[0].target} liveEnabled={liveEnabled}/>}
       {(lesson.practice || lesson.phrases.length>0) && <LanguageExercise key={lesson.id} practice={lesson.practice??{prompt:"How do you say "+lesson.phrases[0].source+"?",example:lesson.phrases[0].target}} onPractise={correct =>
         history.record(lesson.id, { correct: correct?1:0, total:1 })
       } />}

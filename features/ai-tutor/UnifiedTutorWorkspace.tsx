@@ -1,6 +1,8 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
+import AnimatedAvatar from "@/app/global/AnimatedAvatar";
+import {useGlobalProgress} from "@/app/global/ProgressProvider";
 import Link from "next/link";
 import {supabase} from "@/app/lib/supabase";
 import { readUnifiedReply, UNIFIED_STREAM_TYPE } from "./unifiedReplyStream";
@@ -39,6 +41,7 @@ function starter(context: LearningContext) {
   return "Teach me a beginner-friendly concept in " + label(context).toLowerCase() + ".";
 }
 export default function UnifiedTutorWorkspace({ globalPilot = false, liveEnabled = false, voiceEnabled = false, visionEnabled = false, localMemoryEnabled = false, hostedMemoryEnabled = false, initialContext, initialTopic, languageLessons = {} }: { globalPilot?: boolean; languageLessons?: Record<string, LanguageLesson[]>; initialContext?: LearningContext; initialTopic?: string; liveEnabled?: boolean; voiceEnabled?: boolean; visionEnabled?: boolean; localMemoryEnabled?: boolean; hostedMemoryEnabled?: boolean }) {
+  const cloud=useGlobalProgress();
   const [choosing, setChoosing] = useState(!initialContext && !localMemoryEnabled);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const savedMode=localMemoryEnabled||hostedMemoryEnabled;
@@ -221,6 +224,7 @@ export default function UnifiedTutorWorkspace({ globalPilot = false, liveEnabled
         if (version !== generation.current) return;
         setMemory(previous => recordMemory(previous, context, mode, new Date().toISOString()));
         setHistory(previous => [...previous, message, { role: "assistant", content: answer }]);
+        if(globalPilot)cloud?.record({scope:"ayo:"+contextKey(context),item:"conversation-completed",correct:1,total:1});
         if (hostedMemoryEnabled && pilotToken && token) {
           void savedRequest(token).catch(() => {
             if (version === generation.current) setPilotStatus("Could not refresh saved progress. Try loading it again.");
@@ -349,9 +353,9 @@ export default function UnifiedTutorWorkspace({ globalPilot = false, liveEnabled
             setMode("practise"); setDraft(request); setNotice(""); setError("");
             document.getElementById("unified-message")?.focus();
           }} />}
-          {context.kind === "language" && <div aria-label="Conversation participants" className="mt-4 grid grid-cols-2 gap-2 rounded-2xl bg-violet-950 p-3 text-white">
+          {(globalPilot||context.kind === "language") && <div aria-label="Conversation participants" className="mt-4 grid grid-cols-2 gap-2 rounded-2xl bg-violet-950 p-3 text-white">
             <div className="flex min-h-24 flex-col items-center justify-center gap-1 rounded-xl bg-white/10 p-2">
-              <Image src="/images/ayo/ayo-teacher.png" alt="" width={52} height={52} className="h-13 w-13 rounded-full object-cover object-top"/>
+              {globalPilot?<AnimatedAvatar size={72} thinking={busy}/>:<Image src="/images/ayo/ayo-teacher.png" alt="" width={52} height={52} className="h-13 w-13 rounded-full object-cover object-top"/>}
               <p className="text-sm font-semibold">AYO · Tutor</p>
               {busy && <p role="status" className="text-xs text-violet-200">Preparing a reply…</p>}
             </div>
@@ -367,7 +371,7 @@ export default function UnifiedTutorWorkspace({ globalPilot = false, liveEnabled
           </div>}
           {context.kind === "language" && <details className="mt-4" open={globalPilot&&!liveEnabled}>
             <summary className="cursor-pointer text-sm font-semibold text-violet-800">Structured lessons</summary>
-            <LanguageCourse key={context.language} language={label(context)} lessons={languageLessons[context.language] ?? []} disabled={busy} context={context} liveEnabled={!globalPilot||liveEnabled} onPractice={lesson => {
+            <LanguageCourse key={context.language} language={label(context)} lessons={languageLessons[context.language] ?? []} disabled={busy} context={context} liveEnabled={!globalPilot||liveEnabled} globalPilot={globalPilot} onPractice={lesson => {
             const examples = lesson.phrases.slice(0, 3).map(phrase => phrase.target + " (" + phrase.source + ")").join(", ");
             setMode("practise");
             setDraft(("Practise “" + lesson.title + "” with me. Lesson goal: " + lesson.objective + (examples ? " Lesson examples: " + examples : "") + " Give me one short exercise.").slice(0, 700));

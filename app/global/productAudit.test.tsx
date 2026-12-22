@@ -17,9 +17,9 @@ describe("private portal product corrections",()=>{
   it("renders all agreed exam variants and honest scope limitations",()=>{
     const html=renderToStaticMarkup(<ExamPreparationCentre/>);
     for(const name of ["JAMB UTME","WAEC WASSCE","NECO SSCE","IELTS Academic","IELTS General Training"])expect(html).toContain(name);
-    expect(html).toContain("Full timed papers, exam-board-specific grading and reviewed question banks are not enabled");
+    expect(html).toContain("Full-length original practice is available below");
     expect(html).toContain("Practise this topic");
-    expect(html).toContain("Start timed practice");
+    expect(html).toContain("Start full practice paper");
   });
   it("makes interview practice the first visible action with all ten job fields",()=>{
     const html=renderToStaticMarkup(<InterviewCentre/>);

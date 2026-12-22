@@ -1,0 +1,23 @@
+.frame{position:relative;isolation:isolate;flex:none;overflow:hidden;border-radius:50%;background:radial-gradient(circle at 42% 20%,#f2e8ff,#b899e9 55%,#7651bb);border:2px solid #e9d5ff;box-shadow:0 5px 14px #190a5140}
+.figure{position:absolute;inset:0;animation:breathe 4s ease-in-out infinite;transform-origin:50% 95%}
+.shoulders{position:absolute;left:5%;top:74%;width:90%;height:42%;border-radius:48% 48% 0 0;background:linear-gradient(115deg,#4b307e,#2a1959)}
+.shirt{position:absolute;top:75%;left:34%;width:32%;height:27%;background:#f9f5ff;clip-path:polygon(0 0,100% 0,50% 98%)}
+.neck{position:absolute;width:23%;height:22%;top:61%;left:38.5%;background:#975c45;border-radius:0 0 40% 40%}
+.earLeft,.earRight{position:absolute;top:43%;width:12%;height:18%;border-radius:50%;background:#a86a51}
+.earLeft{left:19%}.earRight{right:19%}
+.face{position:absolute;top:15%;left:24%;width:52%;height:61%;background:linear-gradient(112deg,#c88868,#a56850);border-radius:42% 42% 47% 47%;box-shadow:inset -4px -3px 7px #6b382225;overflow:hidden}
+.hair{position:absolute;inset:-9% -7% auto;height:37%;border-radius:46% 52% 38% 22%;background:#30243c;transform:rotate(-9deg);box-shadow:0 3px #593d4880}
+.browLeft,.browRight{position:absolute;top:40%;height:3%;width:24%;border-radius:50%;background:#593622}
+.browLeft{left:13%;transform:rotate(-6deg)}.browRight{right:13%;transform:rotate(6deg)}
+.eyeLeft,.eyeRight{position:absolute;top:48%;width:13%;height:7%;border-radius:50%;background:#261a2a;animation:blink 5.6s infinite}
+.eyeLeft{left:20%}.eyeRight{right:20%}
+.nose{position:absolute;top:51%;left:43%;width:14%;height:16%;border-radius:40%;background:#9b6048;border-bottom:1px solid #794932}
+.mouth,.speakingMouth{position:absolute;left:34%;top:74%;width:32%;height:6%;border-radius:0 0 50% 50%;background:#6c2d36}
+.speakingMouth{animation:talk .27s ease-in-out infinite alternate;background:#4a2639;border-radius:50%}
+.idle,.active,.thinking{position:absolute;bottom:11%;right:10%;width:12%;height:12%;border-radius:50%;border:2px solid #fff;background:#a2a9bd}
+.active{background:#36d399;box-shadow:0 0 0 4px #36d39950}.thinking{background:#f4b440;animation:pulse 1s infinite alternate}
+@keyframes talk{to{height:17%;transform:translateY(-2%)}}
+@keyframes blink{0%,45%,49%,100%{transform:scaleY(1)}47%{transform:scaleY(.12)}}
+@keyframes breathe{50%{transform:translateY(-1.6%)}}
+@keyframes pulse{to{opacity:.5}}
+@media(prefers-reduced-motion:reduce){.figure,.eyeLeft,.eyeRight,.speakingMouth,.thinking{animation:none}}

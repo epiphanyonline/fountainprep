@@ -10,5 +10,5 @@ export async function GET(request:Request){
   const {data,error}=await user.db.from("ayo_pilot_usage").select("used").eq("day",day).eq("scope","user:"+user.id).maybeSingle();
   if(error)return globalReply(503,{error:"usage_unavailable"});
   const used=data?.used??0;
-  return globalReply(200,{source:"pilot",features:globalLiveEnabled(process.env)?["text"]:[],dailyRequests:PILOT_ALLOWANCES.userDaily,used,remaining:Math.max(0,PILOT_ALLOWANCES.userDaily-used),day});
+  return globalReply(200,{source:"pilot",features:globalLiveEnabled(process.env)?["text","voice"]:[],dailyRequests:PILOT_ALLOWANCES.userDaily,used,remaining:Math.max(0,PILOT_ALLOWANCES.userDaily-used),day});
 }

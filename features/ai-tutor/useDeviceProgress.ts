@@ -1,10 +1,12 @@
 "use client";
+import { useGlobalProgress } from "@/app/global/ProgressProvider";
 import { useEffect, useState } from "react";
 import { deviceStorageKey, emptyDeviceProgress, parseDeviceProgress, recordDeviceProgress, type DeviceProgress, type PracticeResult } from "./deviceProgress";
 
 /** Instances are keyed by learning context. Storage is only read client-side. */
 export function useDeviceProgress(scope: string, allowed: readonly string[]) {
   const key = deviceStorageKey(scope);
+  const cloud=useGlobalProgress();
   const [progress, setProgress] = useState<DeviceProgress>(emptyDeviceProgress);
   const [enabled, setEnabled] = useState(false);
   const [message, setMessage] = useState("");
@@ -35,10 +37,12 @@ export function useDeviceProgress(scope: string, allowed: readonly string[]) {
   function record(id: string, result: PracticeResult) {
     const next = recordDeviceProgress(progress, id, result, allowed);
     setProgress(next);
+    cloud?.record({scope,item:id,...result});
     if (enabled) {
       try { window.localStorage.setItem(key, JSON.stringify(next)); }
       catch { setMessage("Could not update saved practice history; this result remains in the current session."); }
     }
   }
-  return { progress, enabled, message, enable, clear, record };
+  const syncedResults=Object.fromEntries((cloud?.enabled?cloud.results:[]).filter(r=>r.scope===scope&&allowed.includes(r.item)).map(r=>[r.item,{correct:r.correct,total:r.total}]));
+  return { progress: {version:1 as const,results:{...progress.results,...syncedResults}}, enabled, message, enable, clear, record };
 }
