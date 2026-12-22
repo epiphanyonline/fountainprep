@@ -1,0 +1,37 @@
+name: Launch security regression
+on:
+  push:
+    branches: [release/december-2026]
+    paths:
+      - 'docs/prelaunch-security-*.sql'
+      - '.github/workflows/launch-security-regression.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  security-fixture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: disposable-test-only
+          POSTGRES_DB: fountainprep_security_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d fountainprep_security_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Run isolated PostgreSQL assertions
+        env:
+          PGPASSWORD: disposable-test-only
+        run: |
+          psql -h 127.0.0.1 -U postgres -d fountainprep_security_test -v ON_ERROR_STOP=1 -f docs/prelaunch-security-local-test.sql
