@@ -1,0 +1,55 @@
+import type { StudyModule } from "./coursePractice";
+
+export const STUDY_STAGES = ["primary", "secondary", "university"] as const;
+export const STUDY_SUBJECTS = ["mathematics", "english", "science"] as const;
+export type StudyStage = typeof STUDY_STAGES[number];
+export type StudySubject = typeof STUDY_SUBJECTS[number];
+type Topic = readonly [title: string, method: string, example: string, prompt: string, choices: readonly string[], answer: number, explanation: string];
+const topics: Record<StudyStage, Record<StudySubject, Topic>> = {
+  primary: {
+    mathematics: ["Equal groups and multiplication", "Count objects in equal groups. Multiply the size of a group by the number of groups.", "Four plates with three apples on each have 4 × 3 = 12 apples.", "There are five bags with four pencils in each. How many pencils are there?", ["9", "16", "20", "25"], 2, "Five equal groups of four make 5 × 4 = 20."],
+    english: ["Finding the main idea", "Read all the sentences. Ask what most of them are about, then choose a sentence that describes the whole passage.", "Mia watered her seeds every day. She put them in sunlight. Soon green shoots appeared. The passage is mainly about growing plants.", "Sam packed a raincoat and boots. He carried an umbrella. What is the main idea?", ["Sam is preparing for rain", "Sam is baking", "Sam is choosing a pet", "Sam is reading"], 0, "All three items are useful in wet weather."],
+    science: ["States of matter", "Solids keep their shape. Liquids flow into the shape of a container. Gases spread through available space.", "Ice is solid water; liquid water flows; water vapour is a gas.", "Which state of matter takes the shape of a cup while keeping its own approximate volume?", ["Solid", "Liquid", "Gas", "All three equally"], 1, "A liquid flows and takes the shape of its container without filling all available space."],
+  },
+  secondary: {
+    mathematics: ["Linear equations", "Apply the same operation to both sides of an equation. Undo additions first, then multiplication or division, and substitute the result to check it.", "2x + 7 = 19 gives 2x = 12 and x = 6.", "Solve 3x − 4 = 17.", ["4", "5", "7", "21"], 2, "Add four to both sides to get 3x = 21, then divide by three."],
+    english: ["Evidence and inference", "Separate what a text directly says from a reasonable conclusion. Support an inference with a specific detail, rather than a guess.", "If a character repeatedly checks a clock before a meeting, the reader may infer that they are anxious about time.", "Which inference is best supported by 'the runner slowed, wiped her forehead and reached for water'?", ["She is bored with running", "She is likely hot or thirsty", "She won a medal", "She forgot her shoes"], 1, "Slowing, wiping her forehead and reaching for water support the inference of heat or thirst."],
+    science: ["Designing a fair experiment", "Change one independent variable, measure a dependent variable and hold relevant control variables constant. Repeat trials to reduce random variation.", "To investigate how temperature affects dissolving time, vary temperature, measure time and keep the solute mass and stirring method constant.", "In this experiment, what is the dependent variable?", ["Water temperature", "Mass of solute", "Dissolving time", "Type of glass"], 2, "Dissolving time is the measured outcome."],
+  },
+  university: {
+    mathematics: ["Interpreting conditional probability", "P(A given B) is the proportion of B outcomes that also satisfy A. The denominator is the conditioning group, not the full population.", "Of 50 learners who studied, 40 passed. The observed probability of passing given studying is 40/50 = 0.8.", "In a dataset, 30 of 120 participants use a service. Of those 30, 18 renew. What is P(renewal given use)?", ["15%", "25%", "60%", "150%"], 2, "Condition on service users: 18 divided by 30 is 0.6."],
+    english: ["Assessing an academic argument", "Identify the claim, the evidence, the reasoning linking them and plausible limitations. Evidence quality matters more than confident wording.", "A survey of ten volunteers may suggest a pattern, but self-selection and small sample size limit generalisation.", "An article claims a study technique works for all students using interviews with ten volunteers. What is the most relevant limitation?", ["The title is short", "The sample may be small and self-selected", "The writer uses paragraphs", "The claim is necessarily false"], 1, "The sampling design limits the extent to which results can be generalised."],
+    science: ["Correlation, causation and confounding", "An association can arise due to chance, causal relationships or a third variable. Compare appropriate controls and study designs before drawing causal conclusions.", "Ice cream sales and sunburn cases rise together because warmer weather influences both.", "A study finds coffee drinkers sleep less. Which next step best evaluates a causal claim?", ["Declare coffee the sole cause", "Ignore sleep measurements", "Consider confounders and compare controlled conditions", "Use the largest font in the report"], 2, "Confounding and appropriate comparison conditions must be addressed before attributing causality."],
+  },
+};
+export function academicModule(stage: StudyStage, subject: StudySubject): StudyModule {
+  const [title, method, example, prompt, choices, answer, explanation] = topics[stage][subject];
+  const id = `academic-${stage}-${subject}`;
+  return { id, title, method, example, questions: [{ id: `${id}-1`, prompt, options: choices.map((text, i) => ({ id: String(i), text })), correctId: String(answer), explanation }] };
+}
+
+// A second original lesson in each existing pathway. Each lesson is intentionally a sample,
+// not an assertion of alignment with a specific school's entire syllabus.
+const nextTopics: Record<StudyStage, Record<StudySubject, Topic>> = {
+  primary: {
+    mathematics: ["Fractions of a whole", "Divide a whole into equal parts. The denominator counts all parts and the numerator counts the selected parts.", "A pizza divided into eight equal slices with three selected shows 3/8 of the pizza.", "What fraction describes two shaded squares out of six equal squares?", ["1/6", "2/6", "6/2", "2/4"], 1, "Two selected parts out of six equal parts make 2/6 (equivalent to 1/3)."],
+    english: ["Complete sentences", "A complete simple sentence usually names who or what it is about and tells what happens. Begin with a capital letter and finish with appropriate punctuation.", "The puppy barked. contains a subject and a verb.", "Which is a complete sentence?", ["Under the blue chair", "Because it rained", "The children played.", "A very tall tree"], 2, "The children is the subject and played describes their action."],
+    science: ["Living things and their needs", "Living things need suitable resources such as water and nutrients. Plants use light energy, water and carbon dioxide to make sugars.", "A plant growing in good conditions can use sunlight to make the food it needs.", "Which resource helps a green plant make sugars through photosynthesis?", ["Sunlight", "Plastic", "Sandpaper", "Metal"], 0, "Photosynthesis uses light energy to make sugars."],
+  },
+  secondary: {
+    mathematics: ["Percentages and proportional change", "A percentage is a fraction out of 100. For percentage change, divide the difference by the original value and multiply by 100.", "A price increasing from £40 to £50 changes by £10/£40 × 100 = 25%.", "A value falls from 80 to 60. What is its percentage decrease?", ["20%", "25%", "33.3%", "60%"], 1, "The decrease is 20 and the original value is 80. 20/80 × 100 = 25%."],
+    english: ["Organising a reasoned paragraph", "Begin with a clear claim, provide relevant evidence or a concrete example, then explain why it supports the claim. Link back to the question.", "Claim: Walking can improve local air quality. Example: Fewer short car trips reduce tailpipe emissions. Explanation: This reduces one source of local pollution.", "What is the purpose of the explanation after evidence?", ["Repeat every word", "Introduce unrelated facts", "Show how the evidence supports the claim", "Replace the claim"], 2, "Explanation links the evidence logically to the claim."],
+    science: ["Conservation of energy", "Energy can be transferred or transformed. In an isolated system the total is conserved; energy transferred to surroundings may become less useful for a task.", "A falling object transfers gravitational potential energy to kinetic energy, with some energy ultimately transferred as heat or sound.", "Where can useful energy go when a moving object slows because of friction?", ["It vanishes", "It becomes impossible to account for", "It transfers as thermal energy to the object and surroundings", "It creates matter"], 2, "Friction transfers energy, mainly as heat, rather than destroying energy."],
+  },
+  university: {
+    mathematics: ["Understanding a sample mean", "Add the observed values and divide by the number of observations. Outliers can strongly influence the mean, so inspect the distribution too.", "For values 2, 4, 6 and 8 the mean is 20/4 = 5.", "A dataset is 1, 2, 3 and 14. What is its mean?", ["2.5", "3", "5", "7"], 2, "The sum is 20 and there are four observations, giving a mean of 5."],
+    english: ["Synthesis and responsible paraphrasing", "Compare the claims of your sources, explain agreements and differences, and attribute each idea. Paraphrase meaning in your own structure rather than swapping isolated words.", "Two sources may agree participation increased but disagree on its cause; a synthesis explains both findings and identifies the uncertainty.", "Which approach best demonstrates synthesis?", ["Copy a source without citation", "Compare two attributed findings and explain their relationship", "List unrelated quotations", "Claim every source is identical"], 1, "Synthesis combines and analyses ideas while preserving their original attribution."],
+    science: ["Measurement uncertainty and repeatability", "Measurements have limitations from instrument resolution and variation. Report the observed variation and use repeated measurements to evaluate repeatability.", "Three readings of 10.1, 10.3 and 10.2 cm give a mean of 10.2 cm and a range of 0.2 cm.", "What does repeating a measurement under the same conditions primarily help assess?", ["Whether the method is guaranteed unbiased", "Whether results are repeatable", "Whether every hypothesis is true", "Whether all measurement error disappears"], 1, "Repeating under the same conditions helps assess consistency; it does not eliminate systematic error."],
+  },
+};
+export function academicModules(stage: StudyStage, subject: StudySubject): StudyModule[] {
+  const [title, method, example, prompt, choices, answer, explanation] = nextTopics[stage][subject];
+  const primary = academicModule(stage,subject);
+  const id = `${primary.id}-next`;
+  return [primary, { id, title, method, example, questions: [{ id: `${id}-1`, prompt, options: choices.map((text,i)=>({id:String(i),text})), correctId:String(answer), explanation }] }];
+}
