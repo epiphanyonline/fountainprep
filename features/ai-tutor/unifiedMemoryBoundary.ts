@@ -1,3 +1,4 @@
+import {isReviewedPilotBranch,type PilotBranchSettings} from "./pilotEnvironment";
 import { buildSnapshot, localMemoryAllowed, parseAttempt, type AttemptRow, type ExchangeRow } from "./unifiedMemoryPersistence";
 type Settings=Parameters<typeof localMemoryAllowed>[0];
 export type PilotStore={
@@ -26,8 +27,8 @@ export async function readSmallJson(request:Request):Promise<unknown>{
   }finally{reader.releaseLock();}
 }
 /** Local synthetic accounts only. No browser-supplied identity, score, or enrollment. */
-export async function handleMemoryRequest(request:Request,settings:Settings,makeStore:()=>PilotStore,allowedUsers:readonly string[],hosted?:{environment?:string;branch?:string;enabled?:string}):Promise<Response>{
-  const hostedAllowed=hosted?.environment==="preview"&&hosted.branch==="feature/unified-ai-tutor"&&hosted.enabled==="true";
+export async function handleMemoryRequest(request:Request,settings:Settings,makeStore:()=>PilotStore,allowedUsers:readonly string[],hosted?:PilotBranchSettings & {enabled?:string}):Promise<Response>{
+  const hostedAllowed=hosted!==undefined&&isReviewedPilotBranch(hosted)&&hosted.enabled==="true";
   if(!hostedAllowed&&!localMemoryAllowed(settings))return reply(404,{error:"not_found"});
   const url=new URL(request.url);
   if(hostedAllowed ? url.protocol!=="https:" : (url.protocol!=="http:"||!["localhost","127.0.0.1"].includes(url.hostname)))return reply(404,{error:"not_found"});

@@ -1,3 +1,5 @@
+import {isReviewedPilotBranch,type PilotBranchSettings} from "./pilotEnvironment";
+import {isIntegratedMvpPreview} from "./previewScope";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { PilotStore } from "./unifiedMemoryBoundary";
 import { localMemoryAllowed, PILOT_LIMIT } from "./unifiedMemoryPersistence";
@@ -13,8 +15,8 @@ export function createLocalMemoryStore(settings:Settings):PilotStore{
   if(!localMemoryAllowed(settings)||!settings.url||!settings.anonKey||!settings.serviceKey)throw Error("Local memory disabled");
   return createMemoryStore(settings.url,settings.anonKey,settings.serviceKey);
 }
-export function createHostedMemoryStore(settings:{environment?:string;branch?:string;enabled?:string;url?:string;anonKey?:string;serviceKey?:string}):PilotStore{
-  if(settings.environment!=="preview"||settings.branch!=="feature/unified-ai-tutor"||settings.enabled!=="true"||settings.url!=="https://cxuizqygogdzhcehhbmc.supabase.co"||!settings.anonKey||!settings.serviceKey)throw Error("Hosted memory disabled");
+export function createHostedMemoryStore(settings:PilotBranchSettings & {enabled?:string;url?:string;anonKey?:string;serviceKey?:string}):PilotStore{
+  if(!isReviewedPilotBranch(settings)||settings.enabled!=="true"||!settings.url||!settings.anonKey||!settings.serviceKey||(isIntegratedMvpPreview(settings.environment,settings.branch)?(!/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(settings.url)||settings.url==="https://cxuizqygogdzhcehhbmc.supabase.co"):settings.url!=="https://cxuizqygogdzhcehhbmc.supabase.co"))throw Error("Hosted memory disabled");
   return createMemoryStore(settings.url,settings.anonKey,settings.serviceKey);
 }
 function createMemoryStore(url:string,anon:string,serviceKey:string):PilotStore{

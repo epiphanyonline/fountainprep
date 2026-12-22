@@ -35,3 +35,30 @@ jobs:
       - run: npm ci --legacy-peer-deps --no-audit --no-fund
       - run: npm test
       - run: npm run build
+      - name: Install isolated browser test dependency
+        run: |
+          npm install --prefix "$RUNNER_TEMP/fp-browser" --no-save --no-package-lock --no-audit --no-fund playwright@1.62.1
+          "$RUNNER_TEMP/fp-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Test interactive learning paths with fictional data
+        run: NODE_PATH="$RUNNER_TEMP/fp-browser/node_modules" node scripts/unified-preview-browser-smoke.cjs
+  database-fixture:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: disposable-test-only
+          POSTGRES_DB: fountainprep_ayo_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d fountainprep_ayo_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Memory, quota and professional SQL assertions
+        env:
+          PGPASSWORD: disposable-test-only
+        run: psql -h 127.0.0.1 -U postgres -d fountainprep_ayo_test -v ON_ERROR_STOP=1 -f docs/sql/ayo-pilot-regression.sql

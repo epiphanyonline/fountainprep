@@ -1,7 +1,8 @@
+import { runtimePilotSettings, isReviewedPilotBranch } from "@/features/ai-tutor/pilotEnvironment";
 import { pilotIdentity } from "@/features/ai-tutor/pilotIdentity";
 import { PILOT_ALLOWANCES, type AyoFeature } from "@/features/ai-tutor/pilotEntitlements";
 import { textPilotUserAllowed } from "@/features/ai-tutor/textPilotAccess";
-import { isUnifiedPreview, unifiedLiveAllowed } from "@/features/ai-tutor/unifiedPreviewBoundary";
+import { unifiedLiveAllowed } from "@/features/ai-tutor/unifiedPreviewBoundary";
 import { voicePreviewAllowed } from "@/features/ai-tutor/unifiedVoice";
 import { visionAllowed } from "@/features/ai-tutor/visionAttachment";
 import { visionPilotUserAllowed } from "@/features/ai-tutor/visionPilotAccess";
@@ -11,8 +12,8 @@ const reply = (status: number, body: object) =>
   Response.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 
 export async function GET(request: Request) {
-  const preview = { environment: process.env.VERCEL_ENV, branch: process.env.VERCEL_GIT_COMMIT_REF };
-  if (!isUnifiedPreview(preview.environment, preview.branch)) return reply(404, { error: "not_found" });
+  const preview = runtimePilotSettings(process.env);
+  if (!isReviewedPilotBranch(preview)) return reply(404, { error: "not_found" });
   try {
     const { userId, db } = await pilotIdentity(request);
     const features: AyoFeature[] = [];

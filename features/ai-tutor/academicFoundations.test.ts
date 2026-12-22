@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { academicModule, STUDY_STAGES, STUDY_SUBJECTS } from "./academicFoundations";
+import { academicModule, academicModules, STUDY_STAGES, STUDY_SUBJECTS } from "./academicFoundations";
 
 describe("academic foundation pathways", () => {
   it("provides a unique worked lesson and gradable original practice for every stage and subject", () => {
@@ -17,5 +17,9 @@ describe("academic foundation pathways", () => {
       }
     }
     expect(ids.size).toBe(9);
+    const more=STUDY_STAGES.flatMap(stage=>STUDY_SUBJECTS.flatMap(subject=>academicModules(stage,subject)));
+    expect(more).toHaveLength(18);
+    expect(new Set(more.map(item=>item.id)).size).toBe(18);
+    for(const item of more) for(const question of item.questions) expect(question.options.some(option=>option.id===question.correctId)).toBe(true);
   });
 });

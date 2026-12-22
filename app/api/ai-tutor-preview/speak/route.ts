@@ -1,3 +1,4 @@
+import { runtimePilotSettings } from "@/features/ai-tutor/pilotEnvironment";
 import {voicePlan,voicePreviewAllowed,MAX_SPOKEN_CHARS} from "@/features/ai-tutor/unifiedVoice";
 import {readSmallJson} from "@/features/ai-tutor/unifiedMemoryBoundary";
 import {speechAccess} from "@/app/fountaintalk/speech/serverAccess";
@@ -8,7 +9,7 @@ export const runtime="nodejs";
 export const dynamic="force-dynamic";
 const fail=(status:number)=>Response.json({error:"speech_unavailable"},{status,headers:{"Cache-Control":"no-store"}});
 export async function POST(request:Request){
- if(!voicePreviewAllowed({environment:process.env.VERCEL_ENV,branch:process.env.VERCEL_GIT_COMMIT_REF,enabled:process.env.AYO_VOICE_ENABLED==="true",accessVerified:process.env.AYO_VOICE_ACCESS_VERIFIED==="true",budgetApproved:process.env.AYO_VOICE_BUDGET_APPROVED==="true"}))return fail(404);
+ if(!voicePreviewAllowed({...runtimePilotSettings(process.env),enabled:process.env.AYO_VOICE_ENABLED==="true",accessVerified:process.env.AYO_VOICE_ACCESS_VERIFIED==="true",budgetApproved:process.env.AYO_VOICE_BUDGET_APPROVED==="true"}))return fail(404);
  if(request.headers.get("origin")!==new URL(request.url).origin)return fail(403);
  try{
  const {userId,db}=await speechAccess(request);

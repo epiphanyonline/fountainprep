@@ -1,3 +1,4 @@
+import { runtimePilotSettings } from "@/features/ai-tutor/pilotEnvironment";
 import {queryVisionGateway} from "@/features/ai-tutor/visionGateway";
 import {handleVision} from "@/features/ai-tutor/visionBoundary";
 import {visionPilotAccess} from "@/features/ai-tutor/visionPilotAccess";
@@ -6,7 +7,7 @@ export const dynamic="force-dynamic";
 export async function POST(request:Request){
  let access:Awaited<ReturnType<typeof visionPilotAccess>>|undefined;
  return handleVision(request,{
- environment:process.env.VERCEL_ENV,branch:process.env.VERCEL_GIT_COMMIT_REF,
+ ...runtimePilotSettings(process.env),
  enabled:process.env.AYO_VISION_ENABLED==="true",
  accessVerified:process.env.AYO_VISION_ACCESS_VERIFIED==="true",
  budgetApproved:process.env.AYO_VISION_BUDGET_APPROVED==="true"

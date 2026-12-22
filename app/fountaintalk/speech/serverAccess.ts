@@ -1,3 +1,4 @@
+import { isolatedIntegrationVerified } from "@/features/ai-tutor/pilotEnvironment";
 import { isIntegratedMvpPreview } from "@/features/ai-tutor/previewScope";
 import { createClient } from "@supabase/supabase-js";
 
@@ -10,7 +11,7 @@ function listed(value: string | undefined, id: string) {
 }
 
 export async function speechAccess(request: Request, reviewer = false) {
-  if (isIntegratedMvpPreview(process.env.VERCEL_ENV, process.env.VERCEL_GIT_COMMIT_REF) || process.env.FOUNTAINTALK_MULTILINGUAL_SPEECH !== "true")
+  if ((isIntegratedMvpPreview(process.env.VERCEL_ENV, process.env.VERCEL_GIT_COMMIT_REF) && !isolatedIntegrationVerified(process.env)) || process.env.FOUNTAINTALK_MULTILINGUAL_SPEECH !== "true")
     throw new SpeechAccessError("Speech pilot is disabled.", 404);
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;

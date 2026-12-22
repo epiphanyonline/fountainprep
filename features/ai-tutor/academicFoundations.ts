@@ -27,3 +27,29 @@ export function academicModule(stage: StudyStage, subject: StudySubject): StudyM
   const id = `academic-${stage}-${subject}`;
   return { id, title, method, example, questions: [{ id: `${id}-1`, prompt, options: choices.map((text, i) => ({ id: String(i), text })), correctId: String(answer), explanation }] };
 }
+
+// A second original lesson in each existing pathway. Each lesson is intentionally a sample,
+// not an assertion of alignment with a specific school's entire syllabus.
+const nextTopics: Record<StudyStage, Record<StudySubject, Topic>> = {
+  primary: {
+    mathematics: ["Fractions of a whole", "Divide a whole into equal parts. The denominator counts all parts and the numerator counts the selected parts.", "A pizza divided into eight equal slices with three selected shows 3/8 of the pizza.", "What fraction describes two shaded squares out of six equal squares?", ["1/6", "2/6", "6/2", "2/4"], 1, "Two selected parts out of six equal parts make 2/6 (equivalent to 1/3)."],
+    english: ["Complete sentences", "A complete simple sentence usually names who or what it is about and tells what happens. Begin with a capital letter and finish with appropriate punctuation.", "The puppy barked. contains a subject and a verb.", "Which is a complete sentence?", ["Under the blue chair", "Because it rained", "The children played.", "A very tall tree"], 2, "The children is the subject and played describes their action."],
+    science: ["Living things and their needs", "Living things need suitable resources such as water and nutrients. Plants use light energy, water and carbon dioxide to make sugars.", "A plant growing in good conditions can use sunlight to make the food it needs.", "Which resource helps a green plant make sugars through photosynthesis?", ["Sunlight", "Plastic", "Sandpaper", "Metal"], 0, "Photosynthesis uses light energy to make sugars."],
+  },
+  secondary: {
+    mathematics: ["Percentages and proportional change", "A percentage is a fraction out of 100. For percentage change, divide the difference by the original value and multiply by 100.", "A price increasing from £40 to £50 changes by £10/£40 × 100 = 25%.", "A value falls from 80 to 60. What is its percentage decrease?", ["20%", "25%", "33.3%", "60%"], 1, "The decrease is 20 and the original value is 80. 20/80 × 100 = 25%."],
+    english: ["Organising a reasoned paragraph", "Begin with a clear claim, provide relevant evidence or a concrete example, then explain why it supports the claim. Link back to the question.", "Claim: Walking can improve local air quality. Example: Fewer short car trips reduce tailpipe emissions. Explanation: This reduces one source of local pollution.", "What is the purpose of the explanation after evidence?", ["Repeat every word", "Introduce unrelated facts", "Show how the evidence supports the claim", "Replace the claim"], 2, "Explanation links the evidence logically to the claim."],
+    science: ["Conservation of energy", "Energy can be transferred or transformed. In an isolated system the total is conserved; energy transferred to surroundings may become less useful for a task.", "A falling object transfers gravitational potential energy to kinetic energy, with some energy ultimately transferred as heat or sound.", "Where can useful energy go when a moving object slows because of friction?", ["It vanishes", "It becomes impossible to account for", "It transfers as thermal energy to the object and surroundings", "It creates matter"], 2, "Friction transfers energy, mainly as heat, rather than destroying energy."],
+  },
+  university: {
+    mathematics: ["Understanding a sample mean", "Add the observed values and divide by the number of observations. Outliers can strongly influence the mean, so inspect the distribution too.", "For values 2, 4, 6 and 8 the mean is 20/4 = 5.", "A dataset is 1, 2, 3 and 14. What is its mean?", ["2.5", "3", "5", "7"], 2, "The sum is 20 and there are four observations, giving a mean of 5."],
+    english: ["Synthesis and responsible paraphrasing", "Compare the claims of your sources, explain agreements and differences, and attribute each idea. Paraphrase meaning in your own structure rather than swapping isolated words.", "Two sources may agree participation increased but disagree on its cause; a synthesis explains both findings and identifies the uncertainty.", "Which approach best demonstrates synthesis?", ["Copy a source without citation", "Compare two attributed findings and explain their relationship", "List unrelated quotations", "Claim every source is identical"], 1, "Synthesis combines and analyses ideas while preserving their original attribution."],
+    science: ["Measurement uncertainty and repeatability", "Measurements have limitations from instrument resolution and variation. Report the observed variation and use repeated measurements to evaluate repeatability.", "Three readings of 10.1, 10.3 and 10.2 cm give a mean of 10.2 cm and a range of 0.2 cm.", "What does repeating a measurement under the same conditions primarily help assess?", ["Whether the method is guaranteed unbiased", "Whether results are repeatable", "Whether every hypothesis is true", "Whether all measurement error disappears"], 1, "Repeating under the same conditions helps assess consistency; it does not eliminate systematic error."],
+  },
+};
+export function academicModules(stage: StudyStage, subject: StudySubject): StudyModule[] {
+  const [title, method, example, prompt, choices, answer, explanation] = nextTopics[stage][subject];
+  const primary = academicModule(stage,subject);
+  const id = `${primary.id}-next`;
+  return [primary, { id, title, method, example, questions: [{ id: `${id}-1`, prompt, options: choices.map((text,i)=>({id:String(i),text})), correctId:String(answer), explanation }] }];
+}

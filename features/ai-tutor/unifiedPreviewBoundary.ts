@@ -1,3 +1,4 @@
+import { isReviewedPilotBranch, type PilotBranchSettings } from "./pilotEnvironment";
 import { isUnifiedWorkspacePreview } from "./previewScope";
 import { contextKey } from "./learningContext";
 import { buildUnifiedTutorPrompt, validateUnifiedChat, type UnifiedChatInput } from "./unifiedConversation";
@@ -6,8 +7,8 @@ import { MAX_RESPONSE_CHARS, type TutorChatModel } from "./conversationBoundary"
 export function isUnifiedPreview(environment: string | undefined, branch: string | undefined): boolean {
   return environment === "preview" && branch === "feature/unified-ai-tutor";
 }
-export function unifiedLiveAllowed(settings: { environment?: string; branch?: string; enabled?: boolean; budgetApproved?: boolean; accessVerified?: boolean }): boolean {
-  return isUnifiedPreview(settings.environment, settings.branch) &&
+export function unifiedLiveAllowed(settings: PilotBranchSettings & { enabled?: boolean; budgetApproved?: boolean; accessVerified?: boolean }): boolean {
+  return isReviewedPilotBranch(settings) &&
     settings.enabled === true && settings.budgetApproved === true && settings.accessVerified === true;
 }
 export class TutorQuotaUnavailable extends Error {}
@@ -19,7 +20,7 @@ function reply(status: number, body: object): Response {
 
 /** Preview transport: validation by default, generation only after all independent gates. */
 export async function handleUnifiedPreviewRequest(
-  request: Request, settings: { environment?: string; branch?: string; enabled?: boolean; budgetApproved?: boolean; accessVerified?: boolean },
+  request: Request, settings: PilotBranchSettings & { enabled?: boolean; budgetApproved?: boolean; accessVerified?: boolean },
   provider?: TutorChatModel,
   teachingContext?: (input: UnifiedChatInput) => Promise<string>,
   onCompleted?: (input: UnifiedChatInput) => Promise<void>,

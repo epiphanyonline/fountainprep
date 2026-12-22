@@ -1,8 +1,9 @@
+import { runtimePilotSettings } from "@/features/ai-tutor/pilotEnvironment";
 import type {VisionProvider} from "./visionBoundary";
 import {visionAllowed} from "./visionAttachment";
 const base="https://ai-gateway.vercel.sh/v1";
 export const queryVisionGateway:VisionProvider=async input=>{
- if(!visionAllowed({environment:process.env.VERCEL_ENV,branch:process.env.VERCEL_GIT_COMMIT_REF,enabled:process.env.AYO_VISION_ENABLED==="true",accessVerified:process.env.AYO_VISION_ACCESS_VERIFIED==="true",budgetApproved:process.env.AYO_VISION_BUDGET_APPROVED==="true"}))throw Error("Vision disabled");
+ if(!visionAllowed({...runtimePilotSettings(process.env),enabled:process.env.AYO_VISION_ENABLED==="true",accessVerified:process.env.AYO_VISION_ACCESS_VERIFIED==="true",budgetApproved:process.env.AYO_VISION_BUDGET_APPROVED==="true"}))throw Error("Vision disabled");
  const token=process.env.VERCEL_OIDC_TOKEN||(await (await import("next/headers")).headers()).get("x-vercel-oidc-token");
  if(!token)throw Error("Missing project credentials");
  const model="openai/gpt-4.1-mini";

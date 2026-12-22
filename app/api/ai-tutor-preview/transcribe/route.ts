@@ -1,9 +1,10 @@
+import { runtimePilotSettings } from "@/features/ai-tutor/pilotEnvironment";
 import {handleTranscription} from "@/features/ai-tutor/unifiedTranscription";
 import {speechAccess} from "@/app/fountaintalk/speech/serverAccess";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 export async function POST(request:Request){
- const settings={environment:process.env.VERCEL_ENV,branch:process.env.VERCEL_GIT_COMMIT_REF,enabled:process.env.AYO_VOICE_ENABLED==="true",accessVerified:process.env.AYO_VOICE_ACCESS_VERIFIED==="true",budgetApproved:process.env.AYO_VOICE_BUDGET_APPROVED==="true"};
+ const settings={...runtimePilotSettings(process.env),enabled:process.env.AYO_VOICE_ENABLED==="true",accessVerified:process.env.AYO_VOICE_ACCESS_VERIFIED==="true",budgetApproved:process.env.AYO_VOICE_BUDGET_APPROVED==="true"};
  const key=process.env.OPENAI_API_KEY;
  let access:Awaited<ReturnType<typeof speechAccess>>|undefined;
  return handleTranscription(request,settings,async()=>{

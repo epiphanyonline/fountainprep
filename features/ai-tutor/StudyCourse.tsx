@@ -1,13 +1,16 @@
 "use client";
 
 import { useState } from "react";
+import { useDeviceProgress } from "./useDeviceProgress";
+import DeviceProgressControls from "./DeviceProgressControls";
 import type { StudyModule } from "./coursePractice";
 import type { TutorQuestion } from "./pilotEngine";
 
-function PracticeSet({ questions, mixed, onExit }: {
+function PracticeSet({ questions, mixed, onExit, onComplete }: {
   questions: readonly TutorQuestion[];
   mixed: boolean;
   onExit: () => void;
+  onComplete: (answers: Record<string, string>) => void;
 }) {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [index, setIndex] = useState(0);
@@ -44,7 +47,7 @@ function PracticeSet({ questions, mixed, onExit }: {
     </fieldset>
     {answer !== undefined && <div className="mt-3">
       <p role="status" className="text-sm">{mixed ? "Answer recorded." : (answer === question.correctId ? "Correct. " : "Review this step. ") + question.explanation}</p>
-      <button type="button" onClick={() => setIndex(index + 1)} className="mt-2 rounded-lg bg-violet-700 px-4 py-2 text-sm font-semibold text-white">
+      <button type="button" onClick={() => { if(index + 1 === questions.length) onComplete(answers); setIndex(index + 1); }} className="mt-2 rounded-lg bg-violet-700 px-4 py-2 text-sm font-semibold text-white">
         {index + 1 < questions.length ? "Next question" : "See results"}
       </button>
     </div>}
@@ -52,21 +55,28 @@ function PracticeSet({ questions, mixed, onExit }: {
   </div>;
 }
 
-export default function StudyCourse({ title, modules, onAsk, disabled }: {
+export default function StudyCourse({ title, modules, onAsk, disabled, progressScope }: {
   title: string;
   modules: readonly StudyModule[];
   onAsk?: (module: StudyModule) => void;
   disabled: boolean;
+  progressScope?: string;
 }) {
   const [moduleIndex, setModuleIndex] = useState(0);
   const [practice, setPractice] = useState<"topic" | "mixed" | null>(null);
   const selected = modules[moduleIndex];
   const mixed = practice === "mixed";
   const mixedQuestions = modules.flatMap(item => item.questions);
+  const localHistory = useDeviceProgress(progressScope ?? "study:" + modules[0].id, modules.map(item => item.id));
+  const completed = modules.filter(item => localHistory.progress.results[item.id]);
+  function complete(answers: Record<string,string>) {
+    // Record topic results independently; mixed sets record one aggregate, not fabricated per-topic mastery.
+    if (!mixed) localHistory.record(selected.id, { correct: selected.questions.filter(q=>answers[q.id]===q.correctId).length, total:selected.questions.length });
+  }
   return <section className="mt-4 rounded-xl border border-violet-200 bg-white p-4">
     <h2 className="text-lg font-semibold">{title}</h2>
     <p className="mt-1 text-sm text-slate-600">{modules.length} {modules.length === 1 ? "topic" : "topics"} · {mixedQuestions.length} original practice questions</p>
-    {practice ? <PracticeSet questions={mixed ? mixedQuestions : selected.questions} mixed={mixed} onExit={() => setPractice(null)} /> :
+    {practice ? <PracticeSet questions={mixed ? mixedQuestions : selected.questions} mixed={mixed} onExit={() => setPractice(null)} onComplete={complete} /> :
       <div className="mt-3 space-y-3">
         {modules.length > 1 && <label className="block text-sm font-semibold">Study topic
           <select className="mt-1 block w-full rounded-lg border p-2" value={moduleIndex} onChange={event => setModuleIndex(Number(event.target.value))}>
@@ -82,6 +92,8 @@ export default function StudyCourse({ title, modules, onAsk, disabled }: {
           {onAsk && <button type="button" disabled={disabled} onClick={() => onAsk(selected)} className="rounded-lg border px-3 py-2 text-sm disabled:opacity-50">Ask AYO about this topic</button>}
         </div>
       </div>}
-    <p className="mt-3 text-xs text-slate-500">Practice results are available for this session. These questions are original learning materials.</p>
+    {completed.length > 0 && <div className="mt-3 text-xs text-slate-600"><p>{completed.length} of {modules.length} topics practised</p><ul className="mt-1 space-y-1">{completed.map(item=>{const result=localHistory.progress.results[item.id];return <li key={item.id}>{item.title}: {result.correct}/{result.total} on latest topic practice</li>;})}</ul></div>}
+    <DeviceProgressControls history={localHistory}/>
+    <p className="mt-3 text-xs text-slate-500">These are original learning materials. Practice scores are not certified grades.</p>
   </section>;
 }

@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useDeviceProgress } from "./useDeviceProgress";
+import DeviceProgressControls from "./DeviceProgressControls";
 
 export type LanguageLesson = {
   id: string;
@@ -28,7 +30,8 @@ export default function LanguageCourse({ language, lessons, disabled, onPractice
   const [index, setIndex] = useState<number | null>(null);
   const lesson = index === null ? undefined : lessons[index];
   const units = [...new Map(lessons.map(item => [item.unitId, item.unit])).entries()];
-  const [practised, setPractised] = useState<string[]>([]);
+  const history = useDeviceProgress("language:" + language.toLowerCase(), lessons.map(item=>item.id));
+  const practised = Object.keys(history.progress.results);
   return <section className="mt-4 rounded-xl border border-violet-200 bg-violet-50 p-4">
     <h2 className="font-semibold">{language} structured course</h2>
     {index === null && lessons.length > 0 && <p className="mt-1 text-sm">{units.length} units · {lessons.length} foundation lessons</p>}
@@ -58,14 +61,15 @@ export default function LanguageCourse({ language, lessons, disabled, onPractice
         {phrase.nativeAudioUrl && <audio aria-label={phrase.target} controls preload="none" src={phrase.nativeAudioUrl} className="mt-2 w-full max-w-xs" />}
       </li>)}</ul>
       {lesson.practice && <LanguageExercise key={lesson.id} practice={lesson.practice} onPractise={() =>
-        setPractised(previous => previous.includes(lesson.id) ? previous : [...previous, lesson.id])
+        history.record(lesson.id, { correct: 0, total: 1 })
       } />}
-      {practised.length > 0 && <p className="text-xs text-slate-600">{practised.length} of {lessons.length} lessons practised this session</p>}
+      {practised.length > 0 && <p className="text-xs text-slate-600">{practised.length} of {lessons.length} lessons practised (self-review, not a marked result)</p>}
       <div className="flex flex-wrap gap-3">
         <button type="button" disabled={disabled} className="rounded-lg bg-violet-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50" onClick={() => onPractice(lesson)}>Practise this lesson with AYO</button>
         {index + 1 < lessons.length && <button type="button" disabled={disabled} className="rounded-lg border border-violet-300 px-3 py-2 text-sm" onClick={() => setIndex(index + 1)}>Next lesson</button>}
       </div>
     </div>}
+    {lessons.length>0 && <DeviceProgressControls history={history}/>}
     <details className="mt-3 text-sm">
       <summary className="cursor-pointer font-semibold">Course pathway</summary>
       <ol className="mt-2 list-inside list-decimal space-y-2">{pathway.map(([title, outcome], position) => <li key={title}><strong>{title}</strong> · {position === 0 && lessons.length > 0 ? "Available" : "Planned"}<p>{outcome}</p></li>)}</ol>

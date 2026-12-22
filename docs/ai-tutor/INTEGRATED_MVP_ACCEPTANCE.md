@@ -17,3 +17,10 @@ This branch combines `release/december-2026` with `feature/unified-ai-tutor`, pr
 5. Review educational content; confirm desired launch curriculum and certificate criteria. Approve production deploy separately.
 
 Do not copy real learners or payment information into the preview. Do not enable provider/storage pilot flags or apply SQL on the live database as part of this integration.
+
+## Second integration milestone
+- Eighteen introductory academic lessons across nine stage/subject pathways and one marked workplace case for each of ten career roles.
+- Explicit opt-in device practice history for study and language modules, scoped by learning area, with removal control. No account identifier, transcript or raw learner answers are stored. It is not account sync or a certificate record.
+- A separate isolated-branch runtime gate is now implemented for genuine AYO text streaming, voice/vision and hosted memory. For testing, create a reviewed **separate** Supabase project and set branch-specific `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` to that project. Set `AYO_ISOLATED_SUPABASE_PROJECT_REF` to its exact 20-character ref. The Fountain Prep production ref is rejected regardless of flags. Only after schema, authority, synthetic accounts, consent and budget verification set `AYO_ISOLATED_TEST_APPROVED=true`, then the existing independent feature, access and budget approval flags and user allowlists. Existing production credentials and original pilot flags alone cannot activate the new branch. Do not enable flags just to demonstrate UI.
+- PostgreSQL CI fixture exercises memory isolation, consent withdrawal, capped usage, project submission and review constraints using synthetic rows. Browser regression checks run against a built app with dummy credentials and outside requests blocked.
+- No production migration, hosted AYO activation, live provider call, payment or new paid plan is performed in this milestone. Professional paid submissions and certificate issuance remain restricted pending verified account/subscription testing.

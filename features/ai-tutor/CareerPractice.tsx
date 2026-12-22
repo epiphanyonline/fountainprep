@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import StudyCourse from "./StudyCourse";
+import { careerModule } from "./careerFoundations";
 import { professionalCurriculum, professionalLessons } from "./professionalCurriculum";
 
 export default function CareerPractice({ onPractise, disabled }: {
@@ -11,6 +13,7 @@ export default function CareerPractice({ onPractise, disabled }: {
   const [roleIndex, setRoleIndex] = useState(0);
   const role = professionalCurriculum[roleIndex];
   const lesson = professionalLessons[roleIndex];
+  const practice = careerModule(role.id);
   return <section className="mt-4 rounded-xl border border-violet-200 bg-violet-50 p-4">
     <h2 className="font-semibold">Career learning pathways</h2>
     <label className="mt-2 block text-sm font-semibold">Career role
@@ -22,6 +25,7 @@ export default function CareerPractice({ onPractise, disabled }: {
       <div><h3 className="font-semibold">{lesson.jobTitle} · Foundation lesson</h3><p>{lesson.lesson}</p></div>
       <div><h3 className="font-semibold">{role.topic} · Workplace case</h3><p>{role.scenario}</p></div>
       <details><summary className="cursor-pointer font-semibold">Review a suggested approach</summary><p className="mt-1">{role.guidance}</p></details>
+      {practice && <StudyCourse key={practice.id} title="Workplace knowledge check" modules={[practice]} disabled={disabled}/>}
       <button type="button" disabled={disabled} className="rounded-lg border border-violet-300 bg-white px-3 py-2 font-semibold disabled:opacity-50"
         onClick={() => onPractise("I am practising as a " + lesson.jobTitle + ". Give me feedback as I work through this fictional exercise: " + lesson.exercise + " Start with one question and wait for my answer.")}>
         Practise the exercise with AYO

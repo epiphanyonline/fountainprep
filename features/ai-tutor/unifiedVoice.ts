@@ -1,3 +1,4 @@
+import {isReviewedPilotBranch,type PilotBranchSettings} from "./pilotEnvironment";
 import { parseLearningContext } from "./learningContext";
 import { voiceProfiles } from "../../app/fountaintalk/speech/voiceProfiles";
 
@@ -14,6 +15,6 @@ export function validateRecording(mime:string,bytes:number,seconds:number){
  return ["audio/webm","audio/ogg","audio/mp4","audio/wav"].includes(mime.split(";")[0].trim().toLowerCase()) &&
  Number.isSafeInteger(bytes)&&bytes>0&&bytes<=MAX_VOICE_BYTES&&Number.isFinite(seconds)&&seconds>0&&seconds<=MAX_VOICE_SECONDS;
 }
-export function voicePreviewAllowed(settings:{environment?:string;branch?:string;enabled?:boolean;accessVerified?:boolean;budgetApproved?:boolean}){
- return settings.environment==="preview"&&settings.branch==="feature/unified-ai-tutor"&&settings.enabled===true&&settings.accessVerified===true&&settings.budgetApproved===true;
+export function voicePreviewAllowed(settings:PilotBranchSettings & {enabled?:boolean;accessVerified?:boolean;budgetApproved?:boolean}){
+ return isReviewedPilotBranch(settings)&&settings.enabled===true&&settings.accessVerified===true&&settings.budgetApproved===true;
 }

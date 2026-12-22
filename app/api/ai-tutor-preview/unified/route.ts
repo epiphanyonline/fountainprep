@@ -1,3 +1,4 @@
+import { runtimePilotSettings } from "@/features/ai-tutor/pilotEnvironment";
 import { assessmentTeachingContext } from "@/features/ai-tutor/assessmentTeachingContext";
 import { buildSnapshot } from "@/features/ai-tutor/unifiedMemoryPersistence";
 import { contextKey } from "@/features/ai-tutor/learningContext";
@@ -9,8 +10,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request: Request): Promise<Response> {
   const settings = {
-    environment: process.env.VERCEL_ENV,
-    branch: process.env.VERCEL_GIT_COMMIT_REF,
+    ...runtimePilotSettings(process.env),
     enabled: process.env.FOUNTAIN_UNIFIED_AI_ENABLED === "true",
     budgetApproved: process.env.FOUNTAIN_UNIFIED_BUDGET_APPROVED === "true",
     accessVerified: process.env.FOUNTAIN_UNIFIED_ACCESS_VERIFIED === "true",
