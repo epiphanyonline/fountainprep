@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
+vi.mock("@/app/lib/supabase",()=>({supabase:{}}));
 import AcademicStudy from "@/features/ai-tutor/AcademicStudy";
 import LanguageCourse from "@/features/ai-tutor/LanguageCourse";
 import ExamPreparationCentre from "./ExamPreparationCentre";
@@ -18,6 +19,7 @@ describe("private portal product corrections",()=>{
     for(const name of ["JAMB UTME","WAEC WASSCE","NECO SSCE","IELTS Academic","IELTS General Training"])expect(html).toContain(name);
     expect(html).toContain("Full timed papers, exam-board-specific grading and reviewed question banks are not enabled");
     expect(html).toContain("Practise this topic");
+    expect(html).toContain("Start timed practice");
   });
   it("makes interview practice the first visible action with all ten job fields",()=>{
     const html=renderToStaticMarkup(<InterviewCentre/>);
@@ -26,6 +28,7 @@ describe("private portal product corrections",()=>{
     expect(html).toContain("Job field");
     for(const name of ["Data Analytics","Project Management","Finance &amp; Accounting","Software Development"])expect(html).toContain(name);
     expect(html).not.toContain("Workplace knowledge check");
+    expect(renderToStaticMarkup(<InterviewCentre liveEnabled/>)).toContain("Adaptive AI feedback and follow-up questions");
   });
   it("opens a real authored exercise without requiring live AI",()=>{
     const html=renderToStaticMarkup(<LanguageCourse language="Spanish" lessons={[{id:"demo",unit:"Greetings",unitId:"g",title:"Greetings",objective:"Respond to greetings",phrases:[{source:"Hello",target:"Hola"}],practice:{prompt:"Greet your classmate",example:"Hola"}}]} disabled={false} liveEnabled={false} onPractice={()=>{}}/>);

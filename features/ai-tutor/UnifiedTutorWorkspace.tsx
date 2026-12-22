@@ -38,7 +38,7 @@ function starter(context: LearningContext) {
   if (context.kind === "homework") return "Show me how to approach a " + SUBJECT_LABELS[context.subject].toLowerCase() + " homework problem step by step.";
   return "Teach me a beginner-friendly concept in " + label(context).toLowerCase() + ".";
 }
-export default function UnifiedTutorWorkspace({ globalPilot = false, liveEnabled = false, voiceEnabled = false, visionEnabled = false, localMemoryEnabled = false, hostedMemoryEnabled = false, initialContext, languageLessons = {} }: { globalPilot?: boolean; languageLessons?: Record<string, LanguageLesson[]>; initialContext?: LearningContext; liveEnabled?: boolean; voiceEnabled?: boolean; visionEnabled?: boolean; localMemoryEnabled?: boolean; hostedMemoryEnabled?: boolean }) {
+export default function UnifiedTutorWorkspace({ globalPilot = false, liveEnabled = false, voiceEnabled = false, visionEnabled = false, localMemoryEnabled = false, hostedMemoryEnabled = false, initialContext, initialTopic, languageLessons = {} }: { globalPilot?: boolean; languageLessons?: Record<string, LanguageLesson[]>; initialContext?: LearningContext; initialTopic?: string; liveEnabled?: boolean; voiceEnabled?: boolean; visionEnabled?: boolean; localMemoryEnabled?: boolean; hostedMemoryEnabled?: boolean }) {
   const [choosing, setChoosing] = useState(!initialContext && !localMemoryEnabled);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const savedMode=localMemoryEnabled||hostedMemoryEnabled;
@@ -59,7 +59,7 @@ export default function UnifiedTutorWorkspace({ globalPilot = false, liveEnabled
   const [history, setHistory] = useState<TutorChatMessage[]>([]);
   const [context, setContext] = useState<LearningContext>(initialContext ?? learningEntryContext("exam"));
   const [mode, setMode] = useState<LearningMode>(initialContext?.kind === "language" ? "practise" : "teach");
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(initialTopic??"");
   const [voiceTurn, setVoiceTurn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -360,7 +360,12 @@ export default function UnifiedTutorWorkspace({ globalPilot = false, liveEnabled
               <p className="text-sm font-semibold">You · Learner</p>
             </div>
           </div>}
-          {context.kind === "language" && <details className="mt-4" open={globalPilot}>
+          {globalPilot && liveEnabled && !history.length && !liveTurn && <div className="mt-4 rounded-xl border border-violet-200 bg-violet-50 p-4">
+            <h2 className="font-semibold">{context.kind==="language"?"Start a live conversation with AYO":"Start learning with AYO"}</h2>
+            <p className="mt-1 text-sm text-slate-600">{context.kind==="language"?"Have a short exchange, receive corrections and practise the next question.":"Ask something you want to understand or let AYO guide your first exercise."}</p>
+            <div className="mt-3 flex flex-wrap gap-3"><button type="button" disabled={busy} onClick={()=>void submit(context.kind==="language"?"Start a beginner conversation in "+label(context)+". Greet me in the target language and ask one short question; wait for my answer.":(draft.trim()||starter(context)))} className="rounded-xl bg-violet-700 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">{context.kind==="language"?"Start conversation":"Start a guided lesson"}</button><button type="button" onClick={()=>document.getElementById("unified-message")?.focus()} className="rounded-xl border border-violet-300 px-4 py-3 text-sm font-semibold text-violet-800">Type my own question</button></div>
+          </div>}
+          {context.kind === "language" && <details className="mt-4" open={globalPilot&&!liveEnabled}>
             <summary className="cursor-pointer text-sm font-semibold text-violet-800">Structured lessons</summary>
             <LanguageCourse key={context.language} language={label(context)} lessons={languageLessons[context.language] ?? []} disabled={busy} context={context} liveEnabled={!globalPilot||liveEnabled} onPractice={lesson => {
             const examples = lesson.phrases.slice(0, 3).map(phrase => phrase.target + " (" + phrase.source + ")").join(", ");
@@ -416,7 +421,7 @@ export default function UnifiedTutorWorkspace({ globalPilot = false, liveEnabled
           {context.kind === "language" && (canSendVoice ? <details key={contextKey(context)} className="mt-3 rounded-xl border border-violet-200 p-3" onToggle={event => setVoiceOpen(event.currentTarget.open)}>
             <summary className="cursor-pointer text-sm font-semibold text-violet-800">Use microphone</summary>
             {voiceOpen && <VoiceRecordingPreview context={context} voiceEnabled key={sessionVersion + ":" + contextKey(context)} disabled={busy} onSend={sendVoice} />}
-          </details> : <p className="mt-3 text-sm text-slate-600">Voice recording is unavailable in this preview. Type your turn here. New replies can be read aloud if your device has an offline voice.</p>)}
+          </details> : <p className="mt-3 text-sm text-slate-600">Use the microphone on your keyboard to dictate if your device supports it, then check the text before sending. You can listen to replies using an available offline voice. Fountain Prep does not assess pronunciation from text.</p>)}
           <p className="mt-4 text-xs leading-5 text-slate-500">{localMemoryEnabled ? "Local memory pilot. Sign in to load saved assessments. AI chat and voice are disabled." : liveEnabled ? "Restricted AI preview. Replies may be inaccurate. Chat text is sent to the AI provider to generate replies and is not saved by this pilot. Practice history can be saved on this device. Voice is separately restricted." : "Validation-only preview. No AI replies, voice generation or saved learner history."} Use fictional examples only; do not enter personal details.</p>
           {notice && <p role="status" className="mt-3 rounded-xl bg-violet-50 p-3 text-sm text-violet-900">{notice}</p>}
           {error && <p role="alert" className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{error}</p>}

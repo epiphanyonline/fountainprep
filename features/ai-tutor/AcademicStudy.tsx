@@ -5,7 +5,7 @@ import Link from "next/link";
 import StudyCourse from "./StudyCourse";
 import { academicModules, STUDY_STAGES, STUDY_SUBJECTS, type StudyStage, type StudySubject } from "./academicFoundations";
 const labels = { primary: "Primary school", secondary: "Secondary school", university: "University preparation", mathematics: "Mathematics", english: "English", science: "Science", physics: "Physics" };
-export default function AcademicStudy({globalPilot = false}: {globalPilot?: boolean}) {
+export default function AcademicStudy({globalPilot = false, liveEnabled=false}: {globalPilot?: boolean;liveEnabled?:boolean}) {
   const [stage, setStage] = useState<StudyStage>("primary");
   const [subject, setSubject] = useState<StudySubject>("mathematics");
   const items = academicModules(stage, subject);
@@ -19,6 +19,7 @@ export default function AcademicStudy({globalPilot = false}: {globalPilot?: bool
       <label className="rounded-xl bg-white p-4 text-sm font-semibold">Education stage<select className="mt-2 block w-full rounded-md border p-2" value={stage} onChange={e=>setStage(e.target.value as StudyStage)}>{STUDY_STAGES.map(option=><option key={option} value={option}>{labels[option]}</option>)}</select></label>
       <label className="rounded-xl bg-white p-4 text-sm font-semibold">Subject<select className="mt-2 block w-full rounded-md border p-2" value={subject} onChange={e=>setSubject(e.target.value as StudySubject)}>{STUDY_SUBJECTS.filter(option=>!globalPilot||option!=="science").map(option=><option key={option} value={option}>{labels[option]}</option>)}</select></label>
     </div>
+    {globalPilot&&liveEnabled&&<Link href={"/global?learn=general&subject="+subject+"&stage="+stage} className="mt-4 block rounded-xl bg-violet-700 px-4 py-3 font-semibold text-white">Learn {labels[subject]} with AYO →</Link>}
     <StudyCourse key={items[0].id} title={`${labels[stage]} · ${labels[subject]}`} modules={items} disabled={false}/>
     <div className="mt-6 flex flex-wrap gap-4"><Link href={globalPilot ? "/global?learn=homework" : "/ai-tutor-preview/unified?learn=homework"} className="font-semibold text-violet-800 underline">Explore homework practice</Link><Link href={globalPilot ? "/global?learn=exam" : "/ai-tutor-preview/unified?learn=exam"} className="font-semibold text-violet-800 underline">Explore exam preparation</Link></div>
   </div></main>;

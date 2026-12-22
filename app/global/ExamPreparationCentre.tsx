@@ -1,5 +1,7 @@
 "use client";
 
+import TimedPractice from "./TimedPractice";
+import IeltsSkills from "./IeltsSkills";
 import {useState} from "react";
 import Link from "next/link";
 import StudyCourse from "@/features/ai-tutor/StudyCourse";
@@ -15,7 +17,7 @@ const boards = [
 ] as const;
 type Board=typeof boards[number]["id"];
 type Subject="mathematics"|"english"|"physics"|"reading";
-export default function ExamPreparationCentre(){
+export default function ExamPreparationCentre({liveEnabled=false}:{liveEnabled?:boolean}){
   const [board,setBoard]=useState<Board>("jamb");
   const [subject,setSubject]=useState<Subject>("mathematics");
   const isIelts=board.startsWith("ielts");
@@ -32,10 +34,13 @@ export default function ExamPreparationCentre(){
     <section className="mt-6 rounded-2xl border bg-white p-5">
       <h2 className="text-xl font-bold">{selected.label}</h2>
       {!isIelts ? <label className="mt-4 block text-sm font-semibold">Subject<select className="mt-2 block w-full rounded-lg border p-3" value={subject} onChange={e=>setSubject(e.target.value as Subject)}><option value="mathematics">Mathematics</option><option value="english">English</option><option value="physics">Physics</option></select></label>:
-        <div className="mt-3 grid gap-2 sm:grid-cols-2">{["Reading · starter practice available","Listening · not yet available","Writing · not yet available","Speaking · not yet available"].map(skill=><p key={skill} className="rounded-lg bg-slate-50 p-3 text-sm">{skill}</p>)}</div>}
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">{["Reading · starter practice available","Listening · introductory exercise","Writing · introductory exercise","Speaking · introductory exercise"].map(skill=><p key={skill} className="rounded-lg bg-slate-50 p-3 text-sm">{skill}</p>)}</div>}
       <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-950">{track?"Original guided starter questions; not a full or syllabus-certified examination course.":"Shared subject foundations, not yet mapped to this examination’s reviewed syllabus."} Full timed papers, exam-board-specific grading and reviewed question banks are not enabled.</p>
+      {!isIelts&&liveEnabled&&<Link href={"/global?learn=general&subject="+subject+"&board="+board} className="mt-4 mr-3 inline-block rounded-lg bg-violet-700 px-4 py-2 font-semibold text-white">Study with AYO</Link>}
       {track&&<Link href={"/global?learn=exam-tutor&track="+track} className="mt-4 inline-block rounded-lg border border-violet-300 px-4 py-2 font-semibold text-violet-800">Open guided study workspace</Link>}
     </section>
+    {isIelts&&<IeltsSkills key={board} academic={board==="ielts-academic"} liveEnabled={liveEnabled}/>}
+    <TimedPractice key={"timed:"+board+":"+subject} questions={modules.flatMap(m=>[...m.questions])}/>
     <StudyCourse key={board+":"+subject} title={selected.label+" · "+(subject==="reading"?"Reading":subject==="physics"?"Physics foundations":subject==="english"?"English":"Mathematics")} modules={modules} disabled={false} progressScope={"exam-centre:"+board+":"+subject}/>
     <p className="mt-5 text-sm text-slate-600">Further subjects, country-specific curriculum alignment, and the full mock examination engine require academic review before release. No official past papers or certified scores are offered here.</p>
   </div></main>;
