@@ -1,0 +1,11 @@
+import {pilotIdentity} from "./pilotIdentity";
+import {pilotEntitlement} from "./pilotEntitlements";
+export function textPilotUserAllowed(userId:string,allowlist:string|undefined):boolean {
+ return pilotEntitlement(userId,allowlist)?.features.includes("text")===true;
+}
+export async function textPilotAccess(request:Request){
+ if(process.env.VERCEL_ENV!=="preview"||process.env.VERCEL_GIT_COMMIT_REF!=="feature/unified-ai-tutor"||process.env.FOUNTAIN_UNIFIED_AI_ENABLED!=="true"||process.env.FOUNTAIN_UNIFIED_ACCESS_VERIFIED!=="true"||process.env.FOUNTAIN_UNIFIED_BUDGET_APPROVED!=="true")throw Error("Pilot disabled");
+ const access=await pilotIdentity(request);
+ if(!textPilotUserAllowed(access.userId,process.env.AYO_TEXT_PILOT_USERS))throw Error("Not authorised");
+ return access;
+}

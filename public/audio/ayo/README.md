@@ -1,0 +1,1 @@
+Static synthetic classroom greetings generated offline using [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0). The Mandarin clip uses `zf_xiaobei` with third-tone sandhi for 你好. The Spanish clip uses `ef_dora`. The clips contain only the greetings displayed on the classroom pages.

@@ -1,0 +1,37 @@
+name: Unified MVP regression
+on:
+  push:
+    branches: [integration/unified-mvp-december-2026]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: unified-mvp-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_ENV: preview
+      VERCEL_GIT_COMMIT_REF: integration/unified-mvp-december-2026
+      NEXT_PUBLIC_VERCEL_ENV: preview
+      NEXT_PUBLIC_VERCEL_GIT_COMMIT_REF: integration/unified-mvp-december-2026
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: disposable-build-placeholder
+      SUPABASE_SERVICE_ROLE_KEY: disposable-build-placeholder
+      STRIPE_SECRET_KEY: sk_test_placeholder
+      RESEND_API_KEY: re_placeholder
+      OPENAI_API_KEY: sk-placeholder
+      NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
