@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import {supabase} from "@/app/lib/supabase";
+import {validExam,validExamSubject,isIelts} from "./exam/catalogue";
 import {parseLearningContext} from "@/features/ai-tutor/learningContext";
 export default function MockTaskFeedback({board,subject,skill,prompt,answer}:{board:string;subject:string;skill:string;prompt:string;answer:string}){
  const [feedback,setFeedback]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);
@@ -15,9 +16,11 @@ export default function MockTaskFeedback({board,subject,skill,prompt,answer}:{bo
    if(!token)throw Error("Sign in again.");
    c.signal.throwIfAborted();
    const topic=board==="ielts-academic"?"IELTS Academic "+skill+" mock task":board==="ielts-general"?"IELTS General Training "+skill+" mock task":board.toUpperCase()+" "+skill+" mock task";
+   const selected=validExam(board)&&isIelts(board)?skill:subject;
+   const examContext=validExam(board)&&validExamSubject(board,selected)?{board,subject:selected}:undefined;
    const content=JSON.stringify({exam:board,task:prompt,response:answer,request:"Give specific constructive feedback and model reasoning; no official grade. For speaking notes do not judge pronunciation or fluency."});
    if(content.length>4200)throw Error("This answer exceeds the review limit. Try a shorter practice response.");
-   const r=await fetch("/global/api/chat",{method:"POST",signal:c.signal,headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({context,mode:"teach",topic,depth:"deep",messages:[{role:"user",content}]})});
+   const r=await fetch("/global/api/chat",{method:"POST",signal:c.signal,headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({context,mode:"teach",topic,depth:"deep",...(examContext?{examContext}:{}),messages:[{role:"user",content}]})});
    if(r.status===429)throw Error("Not enough trial credits or daily allowance.");
    if(!r.ok)throw Error("AI review is unavailable. Your written response remains available.");
    const result=await r.json();if(result.status!=="answered"||typeof result.response!=="string"||!result.live)throw Error("No live review returned.");

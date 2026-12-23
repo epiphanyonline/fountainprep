@@ -9,6 +9,7 @@ import AcademicStudy from "@/features/ai-tutor/AcademicStudy";
 import UnifiedTutorWorkspace from "@/features/ai-tutor/UnifiedTutorWorkspace";
 import InterviewCentre from "./InterviewCentre";
 import ExamPreparationCentre from "./ExamPreparationCentre";
+import {validExam} from "./exam/catalogue";
 import {getLanguageCurriculum,hasLanguageCurriculum} from "@/app/data/fountaintalk";
 import {spanishCurriculum} from "@/app/data/fountaintalk/spanish";
 import {expandFoundation} from "@/app/data/fountaintalk/shared/foundationExpansion";
@@ -42,7 +43,12 @@ export default async function GlobalPage({searchParams}:{searchParams:Promise<{l
   const wrap=(content:React.ReactNode)=><ProgressProvider>{content}</ProgressProvider>;
   if(learn==="academic")return wrap(<>{header}<AcademicStudy globalPilot liveEnabled={globalLiveEnabled(process.env)}/></>);
   if(learn==="interview" || learn==="professional")return wrap(<>{header}<InterviewCentre liveEnabled={globalLiveEnabled(process.env)}/></>);
-  if(learn==="exam")return wrap(<>{header}<ExamPreparationCentre liveEnabled={globalLiveEnabled(process.env)}/></>);
+  if(learn==="exam"||learn==="general"&&validExam(board)||learn==="exam-tutor"){
+    const legacyBoard=track==="ielts-reading"?"ielts-academic":"jamb",legacySubject=track==="ielts-reading"?"reading":track==="jamb-english"?"english":"mathematics";
+    const selectedBoard=validExam(board)?board:learn==="exam-tutor"?legacyBoard:undefined;
+    const selectedSubject=learn==="exam-tutor"?legacySubject:selectedBoard?.startsWith("ielts")&&subject==="english"?"reading":subject;
+    return wrap(<>{header}<ExamPreparationCentre key={String(selectedBoard)+":"+String(selectedSubject)+":"+learn} initialBoard={selectedBoard} initialSubject={selectedSubject} initialView={learn==="general"||learn==="exam-tutor"?"coach":undefined} initialTopic={topic} liveEnabled={globalLiveEnabled(process.env)}/></>);
+  }
   if(learn==="human")return wrap(<>{header}<LiveTutorCentre/></>);
   if(learn==="finance")return wrap(<>{header}<FinancialLiteracyCentre liveEnabled={globalLiveEnabled(process.env)}/></>);
   if(learn&&["general","exam-tutor","language","homework","career-skills","finance-tutor"].includes(learn)){

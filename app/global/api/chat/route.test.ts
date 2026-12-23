@@ -22,6 +22,13 @@ describe("global chat access",()=>{
   expect(rpc).toHaveBeenCalledWith("fountain_global_reserve_trial_credit",{p_user_id:"admin",p_feature:"text",p_request_id:expect.any(String)});
   const requestId=rpc.mock.calls[0][1].p_request_id;expect(rpc).toHaveBeenCalledWith("fountain_global_settle_trial_credit",{p_user_id:"admin",p_request_id:requestId,p_delivered:true});
  });
+ it("passes validated examination context to the GPT gateway with the same trial limits",async()=>{
+  globalApiUser.mockResolvedValue({id:"admin",db:{rpc}});rpc.mockResolvedValue({data:true});queryTutorGateway.mockResolvedValue("Let us practise cell structure.");
+  const req=new Request("https://fountainprep.com/global/api/chat",{method:"POST",headers:{"Content-Type":"application/json",origin:"https://fountainprep.com"},body:JSON.stringify({context:{kind:"general",subject:"biology"},mode:"practise",examContext:{board:"waec",subject:"biology"},messages:[{role:"user",content:"Quiz me on cells"}]})});
+  expect((await POST(req)).status).toBe(200);
+  expect(queryTutorGateway.mock.calls[0][0]).toContain("WAEC WASSCE · Biology");
+  expect(rpc).toHaveBeenCalledWith("fountain_global_reserve_trial_credit",{p_user_id:"admin",p_feature:"text",p_request_id:expect.any(String)});
+ });
  it("releases the reservation when no answer arrives",async()=>{
   globalApiUser.mockResolvedValue({id:"admin",db:{rpc}});rpc.mockResolvedValue({data:true});queryTutorGateway.mockRejectedValue(new Error("provider"));
   expect((await POST(request())).status).toBe(502);expect(rpc).toHaveBeenCalledWith("fountain_global_settle_trial_credit",{p_user_id:"admin",p_request_id:expect.any(String),p_delivered:false});

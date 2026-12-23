@@ -1,60 +1,74 @@
 "use client";
-
-import ExamMockCentre from "./ExamMockCentre";
-import {expandedAcademic} from "./curriculum";
-import IeltsSkills from "./IeltsSkills";
-import {useState} from "react";
+import {useCallback,useEffect,useMemo,useState} from "react";
 import Link from "next/link";
-import StudyCourse from "@/features/ai-tutor/StudyCourse";
-import {examModules} from "@/features/ai-tutor/coursePractice";
-import {subjectBank} from "./mockBank";
-import type {StudyModule} from "@/features/ai-tutor/coursePractice";
-
-const boards = [
-  {id:"jamb",label:"JAMB UTME",description:"University admission preparation · Nigeria"},
-  {id:"waec",label:"WAEC WASSCE",description:"Secondary school examination preparation · West Africa"},
-  {id:"neco",label:"NECO SSCE",description:"Secondary school examination preparation · Nigeria"},
-  {id:"ielts-academic",label:"IELTS Academic",description:"English for academic and professional goals"},
-  {id:"ielts-general",label:"IELTS General Training",description:"English for everyday, migration and workplace contexts"},
+import {ArrowLeft,BookOpen,ChevronRight,ClipboardCheck,MessageCircle,Timer} from "lucide-react";
+import ExamMockCentre from "./ExamMockCentre";
+import ExamStudyPanel from "./exam/ExamStudyPanel";
+import ExamPracticePanel from "./exam/ExamPracticePanel";
+import ExamCoach from "./exam/ExamCoach";
+import IeltsWrittenPractice from "./exam/IeltsWrittenPractice";
+import DeviceReadAloud from "@/features/ai-tutor/DeviceReadAloud";
+import {EXAMS,SCHOOL_SUBJECTS,IELTS_SKILLS,examName,isIelts,subjectName,validExam,validExamSubject,validSchoolSubject,type ExamId,type ExamSubject,type SchoolSubject,type IeltsSkill} from "./exam/catalogue";
+import {schoolBank,schoolModules} from "./exam/schoolBank";
+import {ieltsStudy} from "./exam/ieltsStudy";
+import {longIeltsReading,longIeltsListening} from "./exam/ieltsLongPaper";
+import type {MockQuestion} from "./mockBank";
+import {displayedCorrect} from "./exam/scoring";
+import {useGlobalProgress} from "./ProgressProvider";
+import type {ProgressResult} from "./progressContract";
+type View="overview"|"study"|"practice"|"mock"|"coach";
+const activities=[
+ ["study","Study topics","Learn with explanations and worked examples",BookOpen],
+ ["practice","Practice questions","Answer questions and get instant feedback",ClipboardCheck],
+ ["mock","Mock exams","Timed papers and answer review",Timer],
+ ["coach","Ask AYO","Personalised, conversational exam coaching",MessageCircle],
 ] as const;
-type Board=typeof boards[number]["id"];
-type Subject="mathematics"|"english"|"physics"|"chemistry"|"reading";
-function chemistryModules():StudyModule[]{
- const bank=subjectBank("chemistry");
- const groups=[
-  ["atomic","Atomic structure and chemical bonding","Compare protons, neutrons and electrons; use electron arrangement to explain ionic and covalent bonding.","Sodium transfers one electron to chlorine; the resulting Na⁺ and Cl⁻ ions attract.",0,4],
-  ["reactions","Acids, redox and rates","Identify acid/base reactions and electron transfer. Explain changes in rate using collision theory.","A catalyst lowers activation energy; it does not change equilibrium at fixed temperature.",4,10],
-  ["organic","Organic chemistry and separation","Classify functional groups and select methods using solubility and boiling point.","Ethanol contains −OH; distillation separates liquids by their boiling points.",10,16],
-  ["equilibrium","Equilibrium, periodicity and energy","Apply dynamic equilibrium and classify changes in state and energy.","At equilibrium the forward and reverse reaction rates are equal, even when concentrations differ.",16,24],
-  ["quantitative","Quantitative and applied chemistry","Use balanced equations, molar mass and concentration to calculate amounts; check units.","18 g of water (molar mass 18 g/mol) is 1 mol; 0.5 mol in 0.25 L is 2 mol/L.",24,bank.length],
- ] as const;
- return groups.map(([id,title,method,example,start,end])=>({id:"chem-"+id,title,method,example,questions:bank.filter(q=>{const match=q.id.match(/^chemistry-knowledge(\d+)$/);return start===24?!match:!!match&&Number(match[1])>=start&&Number(match[1])<end;})})).filter(m=>m.questions.length);
-}
-export default function ExamPreparationCentre({liveEnabled=false}:{liveEnabled?:boolean}){
-  const [board,setBoard]=useState<Board>("jamb");
-  const [subject,setSubject]=useState<Subject>("mathematics");
-  const isIelts=board.startsWith("ielts");
-  const selected=boards.find(item=>item.id===board)!;
-  const track=board==="jamb"&&subject==="mathematics"?"jamb-maths":board==="jamb"&&subject==="english"?"jamb-english":isIelts?"ielts-reading":null;
-  const modules=subject==="chemistry"?chemistryModules():isIelts?examModules("ielts-reading"):[...(track?examModules(track):[]),...expandedAcademic("secondary",subject==="reading"?"english":subject)];
-  return <main className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900"><div className="mx-auto max-w-4xl">
-    <Link href="/global?learn=academic" className="text-sm font-semibold text-violet-700">← Academic education</Link>
-    <h1 className="mt-4 text-3xl font-bold">Exam Preparation Centre</h1>
-    <p className="mt-2 text-slate-600">Choose your target examination and build understanding through original practice.</p>
-    <fieldset className="mt-6 grid gap-3 sm:grid-cols-2"><legend className="mb-3 text-lg font-bold">Choose your examination</legend>{boards.map(item=><label key={item.id} className={"flex cursor-pointer gap-3 rounded-2xl border bg-white p-4 "+(board===item.id?"border-violet-600 ring-1 ring-violet-600":"border-slate-200")}>
-      <input type="radio" name="exam-board" checked={board===item.id} onChange={()=>{setBoard(item.id);setSubject(item.id.startsWith("ielts")?"reading":"mathematics")}} className="accent-violet-700"/><div><span className="font-bold">{item.label}</span><p className="mt-1 text-sm text-slate-600">{item.description}</p></div>
-    </label>)}</fieldset>
-    <section className="mt-6 rounded-2xl border bg-white p-5">
-      <h2 className="text-xl font-bold">{selected.label}</h2>
-      {!isIelts ? <label className="mt-4 block text-sm font-semibold">Subject<select className="mt-2 block w-full rounded-lg border p-3" value={subject} onChange={e=>setSubject(e.target.value as Subject)}><option value="mathematics">Mathematics</option><option value="english">English</option><option value="physics">Physics</option><option value="chemistry">Chemistry</option></select></label>:
-        <div className="mt-3 grid gap-2 sm:grid-cols-2">{["Reading · 40 questions","Listening · 40 questions","Writing · two tasks","Speaking · three parts"].map(skill=><p key={skill} className="rounded-lg bg-slate-50 p-3 text-sm">{skill}</p>)}</div>}
-      <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-950">{track?"Original guided lessons; not a syllabus-certified examination course.":"Shared subject foundations, not yet mapped to this examination’s reviewed syllabus."} Full-length original practice is available below. Board-specific certified grading and independently reviewed question banks are not yet enabled.</p>
-      {!isIelts&&liveEnabled&&<Link href={"/global?learn=general&subject="+subject+"&board="+board} className="mt-4 mr-3 inline-block rounded-lg bg-violet-700 px-4 py-2 font-semibold text-white">Study with AYO</Link>}
-      {isIelts&&liveEnabled&&<Link href={"/global?learn=general&subject=english&board="+board} className="mt-4 mr-3 inline-block rounded-lg bg-violet-700 px-4 py-2 font-semibold text-white">Practise IELTS with AYO</Link>}{track&&<Link href={"/global?learn=exam-tutor&track="+track} className="mt-4 inline-block rounded-lg border border-violet-300 px-4 py-2 font-semibold text-violet-800">Open guided study workspace</Link>}
-    </section>
-    {isIelts&&<IeltsSkills key={board} academic={board==="ielts-academic"} liveEnabled={liveEnabled}/>}
-    <ExamMockCentre key={board+":"+subject} board={board} subject={subject} liveEnabled={liveEnabled}/>
-    <StudyCourse key={board+":"+subject} title={selected.label+" · "+(subject==="reading"?"Reading":subject==="physics"?"Physics foundations":subject==="chemistry"?"Chemistry foundations":subject==="english"?"English":"Mathematics")} modules={modules} disabled={false} progressScope={"exam-centre:"+board+":"+subject} onAsk={liveEnabled?module=>window.location.assign(isIelts?"/global?learn=general&subject=english&board="+board+"&topic="+encodeURIComponent(module.title):"/global?learn=general&subject="+subject+"&board="+board+"&topic="+encodeURIComponent(module.title)):undefined}/>
-    <p className="mt-5 text-sm text-slate-600">Further subjects and country-specific curriculum alignment require independent academic review before public release. No official past papers or certified scores are offered here.</p>
-  </div></main>;
+interface Props{liveEnabled?:boolean;initialBoard?:string;initialSubject?:string;initialView?:string;initialTopic?:string}
+export default function ExamPreparationCentre({liveEnabled=false,initialBoard,initialSubject,initialView,initialTopic}:Props){
+ const [board,setBoard]=useState<ExamId|null>(validExam(initialBoard)?initialBoard:null);
+ const [subject,setSubject]=useState<ExamSubject|null>(validExam(initialBoard)&&validExamSubject(initialBoard,initialSubject)?initialSubject:null);
+ const [view,setView]=useState<View>(activities.some(a=>a[0]===initialView)?initialView as View:"overview");
+ const [active,setActive]=useState(false),[topic,setTopic]=useState("all"),[coachDraft,setCoachDraft]=useState(initialTopic?"Teach me "+initialTopic.slice(0,140)+".":""),[coachSubject,setCoachSubject]=useState<ExamSubject|null>(null),[returnView,setReturnView]=useState<"study"|"practice"|"mock"|null>(null),[coachVersion,setCoachVersion]=useState(0),[sessionResults,setSessionResults]=useState<ProgressResult[]>([]);
+ const cloud=useGlobalProgress();
+ const allowExit=()=>!active||window.confirm("Leave this attempt? Unsaved answers and the timer will be lost.");
+ function reset(nextBoard:ExamId|null,nextSubject:ExamSubject|null){if(!allowExit())return;setBoard(nextBoard);setSubject(nextSubject);setView("overview");setTopic("all");setActive(false);setReturnView(null);setCoachSubject(null);setCoachDraft("");}
+ function changeView(next:View){if(next!==view&&!allowExit())return;setActive(false);setView(next);setReturnView(null);setCoachSubject(null);setCoachDraft("");}
+ function openCoach(message:string,actualSubject?:ExamSubject){setCoachDraft(message);setCoachSubject(actualSubject??subject);setCoachVersion(v=>v+1);setReturnView(view==="study"||view==="practice"||view==="mock"?view:null);setView("coach");}
+ function returnFromCoach(){setView(returnView??"overview");setReturnView(null);setCoachDraft("");setCoachSubject(null);}
+ useEffect(()=>{if(!active)return;const handler=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue="";};window.addEventListener("beforeunload",handler);return()=>window.removeEventListener("beforeunload",handler);},[active]);
+ const data=useMemo(()=>{
+  if(!board||!subject)return {modules:[],bank:[] as MockQuestion[],passages:undefined};
+  if(isIelts(board)){
+   const skill=subject as IeltsSkill,paper=skill==="reading"?longIeltsReading(board==="ielts-academic"?"academic":"general"):skill==="listening"?longIeltsListening():null;
+   return {modules:ieltsStudy(skill),bank:paper?.questions??[],passages:paper?.passages};
+  }
+  return {modules:schoolModules(board,subject as SchoolSubject),bank:schoolBank(subject as SchoolSubject),passages:undefined};
+ },[board,subject]);
+ const scope="exam-centre:"+board+":"+subject;
+ const record=useCallback((r:ProgressResult)=>{setSessionResults(prev=>[r,...prev.filter(x=>x.scope!==r.scope||x.item!==r.item)]);},[]);
+ function onPracticeComplete(item:string,correct:number,total:number){const result={scope,item:item.startsWith("Reading ")||item.startsWith("Listening ")?item.toLowerCase().replace(" ","-"):item,correct,total};record(result);cloud?.record(result);}
+ const onMockComplete=useCallback((correct:number,total:number)=>record({scope,item:"latest-mock",correct,total}),[scope,record]);
+ const results=[...sessionResults,...(cloud?.results??[])].filter(r=>r.scope===scope);
+ const latest=results[0];
+ const currentCoachSubject=coachSubject??subject;
+ const askQuestion=(q:MockQuestion)=>{const actual=board==="jamb"&&validSchoolSubject(q.section)?q.section:subject??undefined;openCoach("Explain this question step by step:\n"+q.prompt+"\nCorrect answer: "+displayedCorrect(q)+(q.explanation?"\nMy practice explanation: "+q.explanation:""),actual);};
+ const visible=(v:View)=>view===v||view==="coach"&&returnView===v;
+ const heading=board?examName(board):"Exam Preparation Centre";
+ const options=board?(isIelts(board)?IELTS_SKILLS:SCHOOL_SUBJECTS):[];
+ return <main className="min-h-screen bg-[#f5f3fa] px-3 py-5 text-slate-900 sm:px-6 sm:py-8"><div className="mx-auto max-w-3xl">
+  {!board?<><Link href="/global" className="inline-flex items-center gap-2 text-sm font-semibold text-violet-800"><ArrowLeft size={16}/>All learning centres</Link><h1 className="mt-4 text-3xl font-bold tracking-tight">Exam Preparation Centre</h1><p className="mt-2 text-slate-600">Choose the exam you are preparing for.</p><div className="mt-5 space-y-3">{EXAMS.map(e=><button key={e.id} onClick={()=>reset(e.id,null)} className="flex w-full items-center justify-between gap-4 rounded-2xl border border-violet-100 bg-white p-4 text-left shadow-sm hover:border-violet-400"><div><h2 className="text-lg font-bold">{e.name}</h2><p className="mt-1 text-sm text-slate-600">{e.description}</p><p className="mt-1 text-xs font-medium text-violet-800">{e.region}</p></div><ChevronRight size={22} className="shrink-0 text-violet-700"/></button>)}</div><p className="mt-5 text-xs leading-relaxed text-slate-500">Original learning and practice material; not official past papers or an examination-board endorsed service.</p></>:<>
+  <button onClick={()=>reset(null,null)} className="inline-flex items-center gap-2 text-sm font-semibold text-violet-800"><ArrowLeft size={16}/>All exams</button>
+  <header className="mt-3 rounded-2xl bg-gradient-to-br from-violet-950 to-violet-700 p-5 text-white sm:p-6"><h1 className="text-2xl font-bold sm:text-3xl">{heading}</h1><p className="mt-1 text-sm text-violet-100">{subject?subjectName(subject,board):isIelts(board)?"Choose a skill to get started":"Choose a subject to get started"}</p></header>
+  {!subject?<section className="mt-4"><h2 className="mb-3 text-lg font-semibold">{isIelts(board)?"Select your skill":"Select your subject"}</h2><div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{options.map(([s,label])=><button onClick={()=>reset(board,s)} key={s} className="flex items-center justify-between gap-2 rounded-xl border border-violet-100 bg-white p-4 text-left font-semibold shadow-sm">{s==="english"&&board==="jamb"?"Use of English":label}<ChevronRight size={18} className="shrink-0 text-violet-700"/></button>)}</div>{board==="jamb"&&<p className="mt-3 text-sm text-slate-600">Full mock exams allow you to choose your own three elective subjects.</p>}</section>:<>
+   <div className="my-4 flex flex-wrap items-center justify-between gap-2"><button onClick={()=>reset(board,null)} className="rounded-lg border border-violet-200 bg-white px-3 py-2 text-sm font-semibold text-violet-800">Change {isIelts(board)?"skill":"subject"}</button>{view!=="overview"&&<button onClick={()=>changeView("overview")} className="rounded-lg px-2 py-2 text-sm font-semibold text-violet-800">Exam dashboard</button>}</div>
+   {view==="overview"?<><div className="space-y-3">{activities.map(([v,label,desc,Icon])=><button key={v} onClick={()=>changeView(v)} className="flex w-full items-center gap-3 rounded-2xl border border-violet-100 bg-white p-4 text-left shadow-sm hover:border-violet-400"><span className="rounded-xl bg-violet-100 p-3 text-violet-800"><Icon size={23}/></span><div className="min-w-0 flex-1"><h2 className="font-bold">{label}</h2><p className="mt-0.5 text-sm text-slate-600">{desc}</p></div><ChevronRight size={20} className="shrink-0 text-violet-700"/></button>)}</div><section className="mt-5 rounded-xl border border-violet-100 bg-white p-4"><h2 className="font-bold">Your progress</h2><p className="mt-1 text-sm text-slate-600">{latest?"Latest completed practice: "+latest.correct+"/"+latest.total:"Start a practice session or mock to see your results."}</p><p className="mt-1 text-xs text-slate-500">{data.modules.length} guided topics{data.bank.length?" · "+data.bank.length+" original questions":""}. {cloud?.enabled?"Account progress sync is enabled.":"Practice results stay in this session unless account progress is enabled."}</p></section></>:<div className="space-y-3">
+   {visible("study")&&<div hidden={view!=="study"}><ExamStudyPanel key={scope} modules={data.modules} results={results} onPractise={id=>{setTopic(id);changeView("practice");}} onAsk={liveEnabled?openCoach:undefined}/></div>}
+   {visible("practice")&&<div hidden={view!=="practice"}>{subject==="writing"||subject==="speaking"?<IeltsWrittenPractice key={scope} board={board} skill={subject} liveEnabled={liveEnabled} onActiveChange={setActive}/>:<ExamPracticePanel key={scope} modules={data.modules} bank={data.bank} initialTopic={topic} onActiveChange={setActive} onComplete={onPracticeComplete} onAsk={liveEnabled?askQuestion:undefined} passages={data.passages} renderPassage={subject==="listening"?(p,n)=><><DeviceReadAloud key={n} text={p.text} context={{kind:"general",subject:"english"}} label="Play listening passage"/><details className="mt-2"><summary className="text-xs">Review transcript</summary><p className="mt-2">{p.text}</p></details></>:undefined}/>}</div>}
+   {visible("mock")&&<div hidden={view!=="mock"}><ExamMockCentre key={scope} board={board} subject={subject} liveEnabled={liveEnabled} onActiveChange={setActive} onComplete={onMockComplete} onAsk={liveEnabled?askQuestion:undefined}/></div>}
+   {view==="coach"&&currentCoachSubject&&<><ExamCoach key={scope+":"+coachVersion} exam={board} subject={currentCoachSubject} topics={currentCoachSubject===subject?data.modules.map(m=>m.title):validSchoolSubject(currentCoachSubject)?schoolModules(board,currentCoachSubject).map(m=>m.title):[]} initialQuestion={coachDraft} liveEnabled={liveEnabled} onExit={returnFromCoach}/>{returnView&&<button onClick={returnFromCoach} className="w-full rounded-xl border border-violet-200 bg-white p-3 text-sm font-semibold text-violet-800">Return to {returnView==="mock"?"mock results":returnView==="study"?"study topics":"practice questions"}</button>}</>}
+   </div>}
+   <details className="mt-5 rounded-xl border border-violet-100 bg-white p-3 text-xs text-slate-600"><summary className="cursor-pointer font-semibold text-slate-700">About this exam preparation</summary><p className="mt-2 leading-relaxed">Original materials and AI coaching for independent learning. This private trial is not an official examination, a complete verified board syllabus, or certified grading. Paper sets can share questions. AYO can make mistakes. Do not enter personal information. {isIelts(board)?"Listening uses device voices; speaking text review cannot assess pronunciation.":subject==="literature"?"Literature focuses on unseen texts and skills, not prescribed set-text coverage.":""} No purchases or live charges are available.</p></details>
+  </>}
+  </>}
+ </div></main>;
 }

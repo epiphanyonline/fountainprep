@@ -1,4 +1,5 @@
 import { buildTutorSystemPrompt, validateTutorChatPayload, type TutorChatMessage, DEFAULT_CHAT_LIMITS, GLOBAL_CHAT_LIMITS } from "./conversationBoundary";
+import {validExam,validExamSubject,isIelts,type ExamId,type ExamSubject} from "@/app/global/exam/catalogue";
 import { parseLearningContext, parseLearningMode, type LearningContext, type LearningMode, LANGUAGE_LABELS, SUBJECT_LABELS } from "./learningContext";
 
 export type UnifiedChatInput = {
@@ -7,6 +8,7 @@ export type UnifiedChatInput = {
   messages: TutorChatMessage[];
   topic?: string;
   depth?: "standard"|"deep";
+  examContext?: {board:ExamId;subject:ExamSubject};
   languageLevel?: "foundation"|"everyday"|"intermediate"|"advanced";
 };
 
@@ -19,6 +21,12 @@ export function validateUnifiedChat(input: unknown,globalPilot=false): UnifiedCh
   if (!context || !mode) return null;
   if(globalPilot&&raw.languageLevel!==undefined&&(context.kind!=="language"||!["foundation","everyday","intermediate","advanced"].includes(String(raw.languageLevel))))return null;
   if(globalPilot&&raw.depth!==undefined&&raw.depth!=="standard"&&raw.depth!=="deep")return null;
+  let examContext:UnifiedChatInput["examContext"];
+  if(globalPilot&&raw.examContext!==undefined){
+    const e=raw.examContext as Record<string,unknown>|null;
+    if(!e||typeof e!=="object"||Array.isArray(e)||!validExam(e.board)||!validExamSubject(e.board,e.subject)||context.kind!=="general"||context.subject!==(isIelts(e.board)?"english":e.subject))return null;
+    examContext={board:e.board,subject:e.subject};
+  }
   // The legacy validator supplies only the common message/topic/mode checks.
   // Its exam track is never used as the context for non-exam teaching.
   const checked = validateTutorChatPayload({
@@ -26,7 +34,7 @@ export function validateUnifiedChat(input: unknown,globalPilot=false): UnifiedCh
     messages: raw.messages, topic: raw.topic, mode,
   },globalPilot?GLOBAL_CHAT_LIMITS:DEFAULT_CHAT_LIMITS);
   if (!checked) return null;
-  return { context, mode, messages: checked.messages, topic: checked.topic, ...(globalPilot?{depth:raw.depth==="deep"?"deep" as const:"standard" as const,...(context.kind==="language"?{languageLevel:(raw.languageLevel??"foundation") as UnifiedChatInput["languageLevel"]}:{})}:{}) };
+  return { context, mode, messages: checked.messages, topic: checked.topic, ...(examContext?{examContext}:{}), ...(globalPilot?{depth:raw.depth==="deep"?"deep" as const:"standard" as const,...(context.kind==="language"?{languageLevel:(raw.languageLevel??"foundation") as UnifiedChatInput["languageLevel"]}:{})}:{}) };
 }
 
 /** Draft policy for future server-side use. No live route is enabled by this module. */

@@ -17,9 +17,16 @@ describe("private portal product corrections",()=>{
   it("renders all agreed exam variants and honest scope limitations",()=>{
     const html=renderToStaticMarkup(<ExamPreparationCentre/>);
     for(const name of ["JAMB UTME","WAEC WASSCE","NECO SSCE","IELTS Academic","IELTS General Training"])expect(html).toContain(name);
-    expect(html).toContain("Full-length original practice is available below");
-    expect(html).toContain("Practise this topic");
-    expect(html).toContain("Start full practice paper");
+    expect(html).toContain("Choose the exam you are preparing for");
+    expect(html).not.toContain("Start full practice paper");
+    const subjects=renderToStaticMarkup(<ExamPreparationCentre initialBoard="waec"/>);
+    expect(subjects).toContain("Physics");
+    expect(subjects).toContain("Biology");
+    const dashboard=renderToStaticMarkup(<ExamPreparationCentre initialBoard="jamb" initialSubject="mathematics"/>);
+    for(const title of ["Study topics","Practice questions","Mock exams","Ask AYO"])expect(dashboard).toContain(title);
+    const mock=renderToStaticMarkup(<ExamPreparationCentre initialBoard="jamb" initialSubject="mathematics" initialView="mock"/>);
+    expect(mock).toContain("180 original questions");
+    expect(mock).toContain("Start full practice paper");
   });
   it("makes interview practice the first visible action with all ten job fields",()=>{
     const html=renderToStaticMarkup(<InterviewCentre/>);

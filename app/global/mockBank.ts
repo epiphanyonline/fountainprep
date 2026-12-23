@@ -2,7 +2,7 @@ import type {TutorQuestion} from "@/features/ai-tutor/pilotEngine";
 import {examModules} from "@/features/ai-tutor/coursePractice";
 import {chapterBank} from "./curriculum";
 export type MockSubject="mathematics"|"english"|"physics"|"chemistry";
-export type MockQuestion=TutorQuestion & {section:string};
+export type MockQuestion=TutorQuestion & {section:string;entryAnswers?:readonly string[]};
 type Raw=[prompt:string,answer:string,w1:string,w2:string,w3:string,explanation:string];
 function make(section:string,id:string,row:Raw,i:number):MockQuestion{
  const [prompt,answer,w1,w2,w3,explanation]=row,choices=[answer,w1,w2,w3],shift=i%4;
