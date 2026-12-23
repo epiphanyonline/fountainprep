@@ -6,6 +6,7 @@ export async function readUnifiedReply(
   response: Response,
   expected: { context: string; mode: string },
   onProgress: (answer: string) => void,
+  maxResponseChars=MAX_RESPONSE_CHARS,
 ): Promise<string> {
   if (!response.body || response.headers.get("content-type")?.split(";")[0] !== UNIFIED_STREAM_TYPE) {
     throw Error("Unexpected reply format");
@@ -36,7 +37,7 @@ export async function readUnifiedReply(
         if (event.error) throw Error(event.error);
         if (typeof event.delta === "string") {
           answer += event.delta;
-          if (answer.length > MAX_RESPONSE_CHARS) throw Error("Reply too long");
+          if (answer.length > maxResponseChars) throw Error("Reply too long");
           onProgress(answer);
         } else if (event.status === "answered" && event.live === true &&
           event.context === expected.context && event.mode === expected.mode) {

@@ -1,6 +1,8 @@
 import {globalApiUser,globalReply} from "../../access";
 import {globalLiveEnabled,globalPilotEnabled,safeGlobalOrigin} from "@/features/ai-tutor/globalPolicy";
 import {assessTutorAudio} from "@/features/ai-tutor/tutorGateway";
+import {reserveTrialCredit} from "../../trialCredits";
+import {TutorQuotaUnavailable} from "@/features/ai-tutor/unifiedPreviewBoundary";
 import {AUDIO_MAX_BYTES,validateWav,validPracticeLanguage} from "../../audioContract";
 export const dynamic="force-dynamic";
 export const maxDuration=45;
@@ -18,10 +20,13 @@ export async function POST(request:Request){
  const audio=new Uint8Array(total);let offset=0;for(const c of chunks){audio.set(c,offset);offset+=c.length;}
  if(!validateWav(audio))return globalReply(400,{error:"invalid_audio"});
  try{
-  request.signal.throwIfAborted();const {data,error}=await user.db.rpc("ayo_reserve_pilot_usage",{p_user_id:user.id,p_feature:"voice"});
-  if(error||data!==true)return globalReply(429,{error:"quota_unavailable"});
-  request.signal.throwIfAborted();
-  const feedback=await assessTutorAudio(audio,language,target,request.signal);
-  return globalReply(200,{status:"audio_reviewed",feedback});
- }catch{return globalReply(502,{error:"audio_unavailable"});}
+  request.signal.throwIfAborted();const settle=await reserveTrialCredit(user,"voice");
+  let delivered=false;
+  try{
+   request.signal.throwIfAborted();
+   const feedback=await assessTutorAudio(audio,language,target,request.signal);
+   delivered=true;
+   return globalReply(200,{status:"audio_reviewed",feedback});
+  }finally{await settle(delivered);}
+ }catch(err){return err instanceof TutorQuotaUnavailable?globalReply(429,{error:"quota_unavailable"}):globalReply(502,{error:"audio_unavailable"});}
 }

@@ -19,6 +19,11 @@ describe("global chat access",()=>{
  it("reserves quota for verified account, then answers",async()=>{
   globalApiUser.mockResolvedValue({id:"admin",db:{rpc}});rpc.mockResolvedValue({data:true});queryTutorGateway.mockResolvedValue("Gravity attracts masses.");
   const response=await POST(request());expect(response.status).toBe(200);expect(await response.json()).toMatchObject({live:true,response:"Gravity attracts masses."});
-  expect(rpc).toHaveBeenCalledWith("ayo_reserve_pilot_usage",{p_user_id:"admin",p_feature:"text"});
+  expect(rpc).toHaveBeenCalledWith("fountain_global_reserve_trial_credit",{p_user_id:"admin",p_feature:"text",p_request_id:expect.any(String)});
+  const requestId=rpc.mock.calls[0][1].p_request_id;expect(rpc).toHaveBeenCalledWith("fountain_global_settle_trial_credit",{p_user_id:"admin",p_request_id:requestId,p_delivered:true});
+ });
+ it("releases the reservation when no answer arrives",async()=>{
+  globalApiUser.mockResolvedValue({id:"admin",db:{rpc}});rpc.mockResolvedValue({data:true});queryTutorGateway.mockRejectedValue(new Error("provider"));
+  expect((await POST(request())).status).toBe(502);expect(rpc).toHaveBeenCalledWith("fountain_global_settle_trial_credit",{p_user_id:"admin",p_request_id:expect.any(String),p_delivered:false});
  });
 });

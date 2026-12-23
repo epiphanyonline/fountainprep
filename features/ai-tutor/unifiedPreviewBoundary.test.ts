@@ -42,8 +42,8 @@ describe("unified live provider gates", () => {
     expect(provider).not.toHaveBeenCalled();
   });
   it("routes the selected language and history to the provider", async () => {
-    const provider = vi.fn(async (..._request: [string, readonly unknown[]]) => {
-      expect(_request).toHaveLength(2);
+    const provider = vi.fn(async (..._request: [string, readonly unknown[], unknown]) => {
+      expect(_request).toHaveLength(3);
       return "Hola means hello.";
     });
     const messages = [...body.messages,{role:"assistant",content:"Hola."},{role:"user",content:"What does it mean?"}];

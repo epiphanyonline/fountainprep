@@ -55,6 +55,30 @@ const eng:Raw[]=[
  ["'Under no circumstances ___ leave the gate open.'","should you","you should always","you must always","should you always never","Fronted negative phrase triggers inversion."],
  ["In a persuasive essay, an example mainly…","supports a claim","replaces every argument","changes the topic","proves all possible cases","Evidence helps substantiate claims."]
 ];
+
+const englishExtension:Raw[]=[
+ ["Choose the correct form: The news ___ surprising.","is","are","were being","have","News is grammatically singular."],
+ ["She will call as soon as she ___ home.","gets","will get","got yesterday","had gotten tomorrow","Use present simple after as soon as for future time."],
+ ["Choose the correctly placed modifier.","Walking to school, Ada saw a bird.","Walking to school, a bird saw Ada.","Walking to school, the road was busy.","A bird was walking Ada to school.","The opening participial phrase modifies Ada."],
+ ["Which sentence uses 'affect' correctly?","Rain may affect attendance.","Rain may affect on attendance.","The affect of rain is clear.","Attendance an affect rain.","Affect is commonly a verb meaning influence."],
+ ["Which is closest to 'resilient'?","able to recover","easily defeated","unwilling to change","always silent","Resilience involves recovering from difficulty."],
+ ["Which option uses the correct idiom?","They reached an agreement.","They reached to agreement.","They reached on agreement.","They reached into agreement.","Reach an agreement is the idiomatic form."],
+ ["'Although the task was difficult, she completed it.' The main clause is…","she completed it","Although the task was difficult","the task","difficult","The main clause can stand independently."],
+ ["Choose the correct word: I have ___ the book on the desk.","laid","lain","lay yesterday","lie","Lay takes an object: laid is its past participle."],
+ ["Which connective signals a result?","therefore","however","although","meanwhile","Therefore introduces a consequence."],
+ ["The plural of 'criterion' is…","criteria","criterions always","criteriones","criterium","Criteria is the usual plural of criterion."],
+ ["'He has a heart of stone' suggests he is…","unfeeling","very athletic","made of stone","a doctor","This idiom describes lack of sympathy."],
+ ["Choose the homophone of 'right'.","write","rate","road","root","Right and write have the same pronunciation."],
+ ["Choose the properly punctuated question.","Where are you going?","Where are you going.","Where are you, going?","Where are? you going.","A direct question ends with a question mark."],
+ ["'The project was postponed until June.' Postponed means…","delayed","cancelled forever","accelerated","completed","Postponing moves something to a later time."],
+ ["Choose the correct possessive for several teachers.","The teachers' room","The teacher's room for many teachers","The teachers room","The teachers's room","Plural teachers ends in s, so the apostrophe follows it."],
+ ["Which sentence is a request rather than an assertion?","Could you close the window?","The window is open.","It was cold yesterday.","I can close the window.","Could you… politely requests an action."],
+ ["Choose the correct conjunction: He trained hard ___ he could improve.","so that","despite","unless","whereas only","So that introduces a purpose."],
+ ["Which word is an adjective in 'The narrow road curves sharply'?","narrow","curves","sharply","road","Narrow describes the noun road."],
+ ["Choose the correct reported question.","She asked where I lived.","She asked where did I live.","She asked where lived I.","She asked where I live yesterday.","Reported questions use statement word order."],
+ ["A passage states that a library opened late because the librarian was attending training. What is the reason for the delay?","The librarian was attending training.","Books were missing.","The building was closed permanently.","The students arrived late.","The passage directly gives the cause."]
+];
+
 const chem:Raw[]=[
  ["Atomic number equals the number of…","protons","neutrons","nucleons","electron shells","Atomic number is proton count."],
  ["Isotopes of an element differ in…","neutron number","proton number","element identity","chemical symbol necessarily","Isotopes share protons but differ in neutrons."],
@@ -84,7 +108,7 @@ const chem:Raw[]=[
 function fromStudy(section:string,questions:TutorQuestion[]):MockQuestion[]{return questions.map(q=>({...q,id:section+"-"+q.id,section}));}
 function calcMath():MockQuestion[]{
  const out:MockQuestion[]=[];
- for(let i=1;i<=5;i++){
+ for(let i=1;i<=12;i++){
   const x=i+2,a=i+3,b=2*i+1;
   out.push(numeric("mathematics","linear"+i,`Solve ${a}x + ${b} = ${a*x+b}.`,x,[x+1,x-1,x+2],"Subtract the constant, then divide by the coefficient."));
   out.push(numeric("mathematics","percent"+i,`A quantity of ${100+20*i} rises by 25%. Find the new quantity.`,(100+20*i)*1.25,[(100+20*i)*.25,100+20*i,(100+20*i)*1.5],"Multiply the original by 1.25."));
@@ -93,13 +117,13 @@ function calcMath():MockQuestion[]{
   out.push(numeric("mathematics","seq"+i,`Find the 6th term of the arithmetic sequence ${i}, ${i+4}, ${i+8}, …`,i+20,[i+24,i+16,i*6],"a₆ = first term + 5 × common difference."));
   out.push(numeric("mathematics","slope"+i,`Find slope from (0,${i}) to (2,${i+2*(i+1)}).`,i+1,[i,2*(i+1),.5],"Slope = (change in y)/(change in x)."));
   out.push(numeric("mathematics","ratio"+i,`Share ${(i+5)*10} in the ratio ${i}:5. Find the first share.`,i*10,[(i+5)*10,50,i+5],"There are i+5 parts at 10 per part."));
-  out.push(numeric("mathematics","prob"+i,`A bag contains ${i} red and ${10-i} blue balls. Probability of selecting red? Express as decimal.`,i/10,[(10-i)/10,i/100,i],"Favourable outcomes divided by total."));
+  out.push(numeric("mathematics","prob"+i,`A bag contains ${i} red and ${20-i} blue balls. Probability of selecting red? Express as decimal.`,i/20,[(20-i)/20,i/100,(i+1)/20],"Favourable outcomes divided by total."));
  }
  return out;
 }
 function calcPhys():MockQuestion[]{
  const out:MockQuestion[]=[];
- for(let i=1;i<=5;i++){
+ for(let i=1;i<=12;i++){
   const m=i+2,a=i+1,v=i+4,r=i+3;
   out.push(numeric("physics","force"+i,`A ${m} kg mass accelerates at ${a} m/s². Net force?`,m*a,[m+a,m/a,a/m],"F=ma."," N"));
   out.push(numeric("physics","speed"+i,`An object travels ${v*5} m in 5 s. Average speed?`,v,[v*5,5/v,v+5],"Average speed = distance/time."," m/s"));
@@ -114,7 +138,7 @@ function calcPhys():MockQuestion[]{
 }
 function calcChem():MockQuestion[]{
  const out:MockQuestion[]=[];
- for(let i=1;i<=5;i++){
+ for(let i=1;i<=12;i++){
   out.push(numeric("chemistry","mole"+i,`How many moles in ${i*18} g of water (M=18 g/mol)?`,i,[i*18,i*18*18,i/18],"n=m/M."," mol"));
   out.push(numeric("chemistry","conc"+i,`${i} mol solute is dissolved to a volume of 2 dm³. Concentration?`,i/2,[i*2,i,i+2],"c=n/V."," mol/dm³"));
   out.push(numeric("chemistry","hydrogen"+i,`How many hydrogen atoms in ${i+1} molecules of H₂O?`,2*(i+1),[i+1,3*(i+1),2+i],"Each molecule contains two H atoms."));
@@ -126,12 +150,18 @@ function interleave(a:MockQuestion[],b:MockQuestion[]):MockQuestion[]{const out:
 export function subjectBank(subject:MockSubject):MockQuestion[]{
  const academic=subject==="chemistry"?[]:fromStudy(subject,chapterBank("secondary",subject));
  const existing=subject==="mathematics"?fromStudy(subject,examModules("jamb-maths").flatMap(m=>[...m.questions])):subject==="english"?fromStudy(subject,examModules("jamb-english").flatMap(m=>[...m.questions])):[];
- const generated=subject==="mathematics"?calcMath():subject==="physics"?calcPhys():subject==="english"?eng.map((x,i)=>make(subject,"language"+i,x,i)):interleave(chem.map((x,i)=>make(subject,"knowledge"+i,x,i)),calcChem());
+ const generated=subject==="mathematics"?calcMath():subject==="physics"?calcPhys():subject==="english"?[...eng,...englishExtension].map((x,i)=>make(subject,"language"+i,x,i)):interleave(chem.map((x,i)=>make(subject,"knowledge"+i,x,i)),calcChem());
  const all=interleave([...academic,...existing],generated);
  return [...new Map(all.map(q=>[q.prompt,q])).values()];
 }
-export function jambPaper():MockQuestion[]{
- return [...subjectBank("english").slice(0,60),...subjectBank("mathematics").slice(0,40),...subjectBank("physics").slice(0,40),...subjectBank("chemistry").slice(0,40)];
+export function originalPaper(subject:MockSubject,count:number,form=0):MockQuestion[]{
+ const bank=subjectBank(subject);
+ if(!bank.length)return [];
+ const start=Math.max(0,Math.min(2,Math.floor(form)))*Math.max(1,Math.floor(bank.length/3));
+ return [...bank.slice(start),...bank.slice(0,start)].slice(0,count);
+}
+export function jambPaper(form=0):MockQuestion[]{
+ return [...originalPaper("english",60,form),...originalPaper("mathematics",40,form),...originalPaper("physics",40,form),...originalPaper("chemistry",40,form)];
 }
 export const writtenTasks:Record<MockSubject,{prompt:string;guidance:string}[]> ={
  mathematics:[

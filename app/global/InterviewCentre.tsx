@@ -7,7 +7,8 @@ import {useGlobalProgress} from "./ProgressProvider";
 import {supabase} from "@/app/lib/supabase";
 import {interviewTopic,parseInterviewFeedback} from "./interviewFeedback";
 import LearnerUsagePanel from "@/features/ai-tutor/LearnerUsagePanel";
-import { roles, generalQuestions, extraQuestions, roleGuidance, generalGuidance } from "./questions";
+import { roles } from "./questions";
+import {interviewPool,roleInterviewBank,competencyInterviewBank} from "./interviewBank";
 
 export default function InterviewCentre({liveEnabled=false}:{liveEnabled?:boolean}){
  const cloud=useGlobalProgress();
@@ -18,7 +19,9 @@ export default function InterviewCentre({liveEnabled=false}:{liveEnabled?:boolea
  const feedbackRequest=useRef<AbortController|null>(null);
  const [role,setRole]=useState(0);
  const [mode,setMode]=useState("mixed");
- const [length,setLength]=useState(5);
+ const [length,setLength]=useState(10);
+ const [jobFocus,setJobFocus]=useState("");
+ const [variation,setVariation]=useState(0);
  const [level,setLevel]=useState("foundation");
  const [autoSpeak,setAutoSpeak]=useState(true);
  const [session,setSession]=useState<string[]>([]);
@@ -41,11 +44,18 @@ export default function InterviewCentre({liveEnabled=false}:{liveEnabled?:boolea
    return ()=>{active.current=false;feedbackRequest.current?.abort();stream.current?.getTracks().forEach(t=>t.stop());if("speechSynthesis" in window)window.speechSynthesis.cancel();};
  },[]);
  useEffect(()=>{if(camera && video.current)video.current.srcObject=stream.current;},[camera,started,index]);
- const technical:string[]=[...roles[role].slice(1),extraQuestions[role][0],extraQuestions[role][2]];
- const pool=mode==="technical"?technical:mode==="competency"?[...generalQuestions]:[generalQuestions[0],...technical,...generalQuestions.slice(1)];
+ const pool=interviewPool(role,mode,level==="experienced");
  const questions=session;
- function guidance(q:string){const g=generalQuestions.findIndex(x=>x===q);if(g>=0)return generalGuidance[g];const t=technical.indexOf(q);return t<0?"Explain your approach and evidence.":t<3?roleGuidance[role][t]:extraQuestions[role][t===3?1:3];}
- function start(){const ordered=level==="experienced"&&mode!=="competency"?[...pool].sort((a,b)=>Number(technical.includes(b))-Number(technical.includes(a))):pool;const selected=ordered.slice(0,length);setSession(selected);setIndex(0);setStarted(true);if(autoSpeak)readQuestion(selected[0]);}
+ const guides=new Map([...roleInterviewBank(role),...competencyInterviewBank]);
+ function guidance(q:string){return guides.get(q)??"Explain your approach and evidence, using the role and context. Review any AI feedback; a generated question may not have authored guidance.";}
+ function start(){
+  const bank=[...pool];
+  // Rotate the remaining questions between attempts, preserving the first foundation question.
+  const first=bank.shift();const offset=bank.length?variation%bank.length:0;
+  const ordered=[...(first?[first]:[]),...bank.slice(offset),...bank.slice(0,offset)];
+  const selected=ordered.slice(0,length).map(([q])=>q);
+  setVariation(v=>v+Math.max(1,length-1));setSession(selected);setIndex(0);setStarted(true);if(autoSpeak)readQuestion(selected[0]);
+ }
  const finished=started&&index>=questions.length;
  const criteria=["I answered the question directly","I explained my approach clearly","I included a specific example or relevant detail","I explained the outcome or how I would measure success"];
  function stopVoice(){if("speechSynthesis" in window)window.speechSynthesis.cancel();setSpeaking(false);}
@@ -62,8 +72,8 @@ export default function InterviewCentre({liveEnabled=false}:{liveEnabled?:boolea
      const token=(await supabase.auth.getSession()).data.session?.access_token;
      if(!token)throw Error("Please sign in again to use AI feedback.");
      controller.signal.throwIfAborted();
-     const content=JSON.stringify({question:questions[index],answer:answers[index].trim()});
-     if(content.length>700)throw Error("Please shorten your answer to fit the pilot's text limit.");
+     const content=JSON.stringify({question:questions[index],answer:answers[index].trim(),targetRole:jobFocus.trim()||undefined,experience:level});
+     if(content.length>1800)throw Error("Please shorten your answer to fit the pilot's text limit.");
      const response=await fetch("/global/api/chat",{method:"POST",cache:"no-store",signal:controller.signal,headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({context:{kind:"general",subject:"professional-education"},mode:"practise",topic:interviewTopic(role,index===questions.length-1),messages:[{role:"user",content}]})});
      if(response.status===429)throw Error("Your daily AI allowance is used. Continue with guided practice.");
      if(response.status===403)throw Error("Your admin session is no longer authorised. Sign in again.");
@@ -88,7 +98,7 @@ export default function InterviewCentre({liveEnabled=false}:{liveEnabled?:boolea
  {!started?<section className="mt-6 space-y-5 rounded-2xl border bg-white p-6">
  <label className="block font-semibold">Job field<select className="mt-2 block w-full rounded-lg border p-3" value={role} onChange={e=>setRole(Number(e.target.value))}>{roles.map((r,i)=><option key={r[0]} value={i}>{r[0]}</option>)}</select></label>
  <label className="block font-semibold">Interview type<select className="mt-2 block w-full rounded-lg border p-3" value={mode} onChange={e=>setMode(e.target.value)}><option value="mixed">Mixed interview</option><option value="technical">Role-specific interview</option><option value="competency">Competency interview</option></select></label>
- <label className="block font-semibold">Practice focus<select className="mt-2 block w-full rounded-lg border p-3" value={level} onChange={e=>setLevel(e.target.value)}><option value="foundation">Foundation (general questions first)</option><option value="experienced">Experienced (technical questions first)</option></select></label><label className="block font-semibold">Session length<select className="mt-2 block w-full rounded-lg border p-3" value={length} onChange={e=>setLength(Number(e.target.value))}><option value={3}>Quick — up to 3 questions</option><option value={5}>Standard — up to 5 questions</option><option value={9}>Full — all available questions</option></select></label>{liveEnabled&&<><label className="flex gap-2"><input type="checkbox" checked={ai} onChange={e=>setAI(e.target.checked)}/> Adaptive AI feedback and follow-up questions</label><p className="text-sm text-slate-600">AI reviews your submitted text and can adapt the next question. Each review uses one request from your shared daily AYO allowance. Use fictional examples only.</p></>}<label className="flex gap-2"><input type="checkbox" checked={autoSpeak} onChange={e=>setAutoSpeak(e.target.checked)}/> Automatically read questions aloud</label><p className="text-sm text-slate-600">{ai?"The interview starts with a prepared question. Submit a written answer to receive personalised feedback and a follow-up.":"Questions are pre-written. Speak privately or type notes, then compare your answers with model guidance."}</p>
+ <label className="block font-semibold">Practice focus<select className="mt-2 block w-full rounded-lg border p-3" value={level} onChange={e=>setLevel(e.target.value)}><option value="foundation">Foundation (general questions first)</option><option value="experienced">Experienced (technical questions first)</option></select></label><label className="block font-semibold">Session length<select className="mt-2 block w-full rounded-lg border p-3" value={length} onChange={e=>setLength(Number(e.target.value))}><option value={10}>Focused — up to 10 questions</option><option value={20}>Extended — up to 20 questions</option><option value={40}>Full interview — all available questions</option></select></label><p className="text-sm text-violet-800 font-semibold">{pool.length} original questions in this selection · repeat with a fresh order.</p><label className="block font-semibold">Optional job focus<input className="mt-2 block w-full rounded-lg border p-3" value={jobFocus} maxLength={140} onChange={e=>setJobFocus(e.target.value)} placeholder="e.g. Junior SQL analyst, reporting role, stakeholder management"/></label>{liveEnabled&&<><label className="flex gap-2"><input type="checkbox" checked={ai} onChange={e=>setAI(e.target.checked)}/> Adaptive AI feedback and follow-up questions</label><p className="text-sm text-slate-600">AI reviews your submitted text and can adapt the next question. Each review uses 1 shared trial credit and one request from your daily AYO allowance. Use fictional examples only.</p></>}<label className="flex gap-2"><input type="checkbox" checked={autoSpeak} onChange={e=>setAutoSpeak(e.target.checked)}/> Automatically read questions aloud</label><p className="text-sm text-slate-600">{ai?"The interview starts with a prepared question. Submit a written answer to receive personalised feedback and a follow-up.":"Questions are pre-written. Speak privately or type notes, then compare your answers with model guidance."}</p>
  <label className="flex gap-2"><input type="checkbox" checked={avatar} onChange={e=>setAvatar(e.target.checked)}/> Use animated interviewer (uncheck for founder portrait)</label><button className={button} onClick={start}>Start interview</button></section>:finished?<section className="mt-6 rounded-2xl border bg-white p-6">
  <h2 className="text-2xl font-bold">Interview complete</h2><p className="mt-2">Your self-assessment: {score} of {questions.length*criteria.length} criteria checked. This is not an AI assessment or hiring prediction.</p>
  <div className="mt-5 space-y-4">{questions.map((q,i)=><article key={i} className="rounded-xl border p-4"><h3 className="font-semibold">{i+1}. {q}</h3><p className="mt-2 whitespace-pre-wrap text-sm">{answers[i]||"No typed notes — review your spoken practice."}</p>{reviews[i]?<p className="mt-2 whitespace-pre-wrap rounded-lg bg-violet-50 p-3 text-sm"><strong>AI practice feedback:</strong> {reviews[i]}</p>:<p className="mt-2 text-sm text-slate-600">Model answer guidance: {guidance(q)}</p>}</article>)}</div>
@@ -98,7 +108,7 @@ export default function InterviewCentre({liveEnabled=false}:{liveEnabled?:boolea
  <div className="flex min-h-44 flex-col items-center justify-center overflow-hidden rounded-xl bg-slate-800">{camera?<video ref={video} autoPlay muted playsInline className="max-h-56 w-full object-contain"/>:<p className="text-sm">Camera off</p>}<button className="m-2 rounded-lg border border-slate-500 px-3 py-2 text-sm" onClick={toggleCamera}>{camera?"Turn camera off":"Enable camera preview"}</button></div></div>
  {error&&<p role="status" className="text-sm text-red-700">{error}</p>}
  <div className="rounded-2xl border bg-white p-6"><p className="text-sm font-semibold text-purple-700">Question {index+1} of {questions.length}</p><h2 className="mt-2 text-xl font-bold">{questions[index]}</h2><button onClick={speaking?stopVoice:speak} className="mt-3 rounded-lg border px-4 py-2">{speaking?"Stop reading":"Read question aloud"}</button>
- <label className="mt-5 block font-semibold">{ai?"Your answer (type or use your keyboard’s dictation)":"Optional answer notes"}<textarea className="mt-2 block min-h-28 w-full rounded-lg border p-3" maxLength={ai?Math.max(80,650-questions[index].length):4000} disabled={reviewing||!!reviews[index]} value={answers[index]||""} onChange={e=>setAnswers(prev=>{const next=[...prev];next[index]=e.target.value;return next;})} placeholder="Speak your answer privately or write notes here."/></label>
+ <label className="mt-5 block font-semibold">{ai?"Your answer (type or use your keyboard’s dictation)":"Optional answer notes"}<textarea className="mt-2 block min-h-28 w-full rounded-lg border p-3" maxLength={ai?Math.max(80,1470-questions[index].length-jobFocus.length):4000} disabled={reviewing||!!reviews[index]} value={answers[index]||""} onChange={e=>setAnswers(prev=>{const next=[...prev];next[index]=e.target.value;return next;})} placeholder="Speak your answer privately or write notes here."/></label>
  {liveEnabled&&ai&&<div className="mt-4 space-y-3">
  {reviews[index]?<div role="status" className="rounded-lg bg-violet-50 p-4 whitespace-pre-wrap text-sm"><strong>AYO interview feedback</strong><p className="mt-2">{reviews[index]}</p>{index+1<questions.length&&<p className="mt-2 text-xs">The next question may be adapted to your answer.</p>}</div>:<button type="button" className={button+" disabled:opacity-50"} disabled={reviewing||!answers[index]?.trim()} onClick={()=>void reviewAnswer()}>{reviewing?"Reviewing your answer…":"Get AI feedback"}</button>}
  {reviewing&&<button type="button" className="text-sm font-semibold underline" onClick={()=>feedbackRequest.current?.abort()}>Cancel request</button>}

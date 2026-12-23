@@ -22,6 +22,10 @@ const MAX_REQUEST_BYTES = 12_000;
 const MAX_MESSAGES = 11; // five prior turns + current learner message
 export const MAX_LEARNER_CHARS = 700;
 export const MAX_RESPONSE_CHARS = 1300;
+export const GLOBAL_CHAT_LIMITS = Object.freeze({messages:17,learnerChars:4200,responseChars:4600,totalChars:22000,requestBytes:36000});
+export const DEFAULT_CHAT_LIMITS = Object.freeze({messages:MAX_MESSAGES,learnerChars:MAX_LEARNER_CHARS,responseChars:MAX_RESPONSE_CHARS,totalChars:7500,requestBytes:MAX_REQUEST_BYTES});
+export type TutorChatLimits={messages:number;learnerChars:number;responseChars:number;totalChars:number;requestBytes:number};
+
 
 function isRecord(input: unknown): input is Record<string, unknown> {
   return !!input && typeof input === "object" && !Array.isArray(input);
@@ -39,11 +43,11 @@ function fail(status: number, code: string): Response {
 }
 
 /** No system/developer roles or hidden client prompts are accepted as turns. */
-export function validateTutorChatPayload(input: unknown): TutorChatInput | null {
+export function validateTutorChatPayload(input: unknown,limits: TutorChatLimits=DEFAULT_CHAT_LIMITS): TutorChatInput | null {
   if (!isRecord(input) || typeof input.track !== "string" ||
       !Object.prototype.hasOwnProperty.call(TUTOR_TRACKS, input.track) ||
       !Array.isArray(input.messages) ||
-      input.messages.length < 1 || input.messages.length > MAX_MESSAGES ||
+      input.messages.length < 1 || input.messages.length > limits.messages ||
       input.messages.length % 2 !== 1) return null;
   const messages: TutorChatMessage[] = [];
   let combined = 0;
@@ -54,10 +58,10 @@ export function validateTutorChatPayload(input: unknown): TutorChatInput | null 
         entry.role !== expectedRole ||
         typeof entry.content !== "string") return null;
     const text = entry.content.trim();
-    const max = entry.role === "user" ? MAX_LEARNER_CHARS : MAX_RESPONSE_CHARS;
+    const max = entry.role === "user" ? limits.learnerChars : limits.responseChars;
     if (text.length < 1 || text.length > max) return null;
     combined += text.length;
-    if (combined > 7500) return null;
+    if (combined > limits.totalChars) return null;
     messages.push({ role: expectedRole, content: text });
   }
   const topic = input.topic === undefined ? undefined : input.topic;

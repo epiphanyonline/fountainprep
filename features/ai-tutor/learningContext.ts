@@ -1,7 +1,7 @@
 /** Shared learning contexts for the unified preview. No provider or persistence. */
 export const EXAM_TRACKS = ["jamb-maths", "jamb-english", "ielts-reading"] as const;
 export const LANGUAGES = ["spanish", "mandarin", "yoruba", "igbo", "hausa", "french"] as const;
-export const SUBJECTS = ["mathematics", "english", "science", "physics", "financial-literacy", "professional-education", "other"] as const;
+export const SUBJECTS = ["mathematics", "english", "science", "physics", "chemistry", "biology", "computing", "economics", "accounting", "financial-literacy", "professional-education", "other"] as const;
 export const LEARNING_MODES = ["teach", "practise", "simplify", "challenge"] as const;
 type ExamTrack = typeof EXAM_TRACKS[number];
 type Language = typeof LANGUAGES[number];
@@ -49,7 +49,7 @@ export const LANGUAGE_LABELS: Record<Language, string> = {
   yoruba: "Yoruba", igbo: "Igbo", hausa: "Hausa", mandarin: "Mandarin", spanish: "Spanish", french: "French",
 };
 export const SUBJECT_LABELS: Record<Subject, string> = {
-  mathematics: "Mathematics", english: "English", science: "Science", physics: "Physics", "financial-literacy": "Financial literacy", "professional-education": "Professional Education", other: "Other subject",
+  mathematics: "Mathematics", english: "English", science: "Science", physics: "Physics", chemistry:"Chemistry",biology:"Biology",computing:"Computing",economics:"Economics",accounting:"Accounting", "financial-literacy": "Financial literacy", "professional-education": "Professional Education", other: "Other subject",
 };
 
 

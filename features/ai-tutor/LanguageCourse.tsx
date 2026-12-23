@@ -34,6 +34,7 @@ export default function LanguageCourse({ language, lessons, disabled, onPractice
   liveEnabled?: boolean;
   globalPilot?: boolean;
 }) {
+  const [phraseIndex,setPhraseIndex]=useState(0);
   const [index, setIndex] = useState<number | null>(lessons.length ? 0 : null);
   const lesson = index === null ? undefined : lessons[index];
   const units = [...new Map(lessons.map(item => [item.unitId, item.unit])).entries()];
@@ -41,17 +42,17 @@ export default function LanguageCourse({ language, lessons, disabled, onPractice
   const practised = Object.keys(history.progress.results);
   return <section className="mt-4 rounded-xl border border-violet-200 bg-violet-50 p-4">
     <h2 className="font-semibold">{language} structured course</h2>
-    {index === null && lessons.length > 0 && <p className="mt-1 text-sm">{units.length} units · {lessons.length} foundation lessons</p>}
+    {lessons.length > 0 && <p className="mt-1 text-sm">{units.length} units · {lessons.length} foundation lessons</p>}
     {index === null && (lessons.length > 0 ? <button type="button" className="mt-2 font-semibold text-violet-800 underline" onClick={() => setIndex(0)}>Start foundation course</button> :
       <p className="mt-2 text-sm">Structured lessons for this language are unavailable in this preview. You can practise with AYO below.</p>)}
     {lesson && index !== null && <div className="mt-3 space-y-3">
       <label className="block text-sm font-medium">Unit
-        <select className="mt-1 block w-full rounded-lg border bg-white p-2" value={lesson.unitId} disabled={disabled} onChange={event => setIndex(lessons.findIndex(item => item.unitId === event.target.value))}>
+        <select className="mt-1 block w-full rounded-lg border bg-white p-2" value={lesson.unitId} disabled={disabled} onChange={event => {setIndex(lessons.findIndex(item => item.unitId === event.target.value));setPhraseIndex(0);}}>
           {units.map(([id, title]) => <option key={id} value={id}>{title}</option>)}
         </select>
       </label>
-      <label className="block text-sm font-medium">Foundation lesson
-        <select className="mt-1 block w-full rounded-lg border bg-white p-2" value={index} disabled={disabled} onChange={event => setIndex(Number(event.target.value))}>
+      <label className="block text-sm font-medium">Guided lesson
+        <select className="mt-1 block w-full rounded-lg border bg-white p-2" value={index} disabled={disabled} onChange={event => {setIndex(Number(event.target.value));setPhraseIndex(0);}}>
           {lessons.map((item, position) => item.unitId === lesson.unitId && <option key={item.id} value={position}>{item.title}{practised.includes(item.id) ? " · Practised" : ""}</option>)}
         </select>
       </label>
@@ -68,20 +69,20 @@ export default function LanguageCourse({ language, lessons, disabled, onPractice
         {phrase.nativeAudioUrl && <audio aria-label={phrase.target} controls preload="none" src={phrase.nativeAudioUrl} className="mt-2 w-full max-w-xs" /> }
         {!phrase.nativeAudioUrl && context && <DeviceReadAloud text={phrase.target} context={context} label="Listen to phrase (device voice)" />}
       </li>)}</ul>
-      {globalPilot&&context&&lesson.phrases[0]&&<PronunciationLab key={lesson.id} context={context} phrase={lesson.phrases[0].target} liveEnabled={liveEnabled}/>}
+      {globalPilot&&context&&lesson.phrases[phraseIndex]&&<><label className="block text-sm font-medium">Pronunciation phrase<select className="mt-1 block w-full rounded border bg-white p-2" value={phraseIndex} onChange={e=>setPhraseIndex(Number(e.target.value))}>{lesson.phrases.map((p,i)=><option key={i} value={i}>{p.target}</option>)}</select></label><PronunciationLab key={lesson.id+":"+phraseIndex} context={context} phrase={lesson.phrases[phraseIndex].target} liveEnabled={liveEnabled}/></>}
       {(lesson.practice || lesson.phrases.length>0) && <LanguageExercise key={lesson.id} practice={lesson.practice??{prompt:"How do you say "+lesson.phrases[0].source+"?",example:lesson.phrases[0].target}} onPractise={correct =>
         history.record(lesson.id, { correct: correct?1:0, total:1 })
       } />}
       {practised.length > 0 && <p className="text-xs text-slate-600">{practised.length} of {lessons.length} lessons practised (authored phrase checks, not proficiency scores)</p>}
       <div className="flex flex-wrap gap-3">
         {liveEnabled&&<button type="button" disabled={disabled} className="rounded-lg bg-violet-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50" onClick={() => onPractice(lesson)}>Practise this lesson with AYO</button>}
-        {index + 1 < lessons.length && <button type="button" disabled={disabled} className="rounded-lg border border-violet-300 px-3 py-2 text-sm" onClick={() => setIndex(index + 1)}>Next lesson</button>}
+        {index + 1 < lessons.length && <button type="button" disabled={disabled} className="rounded-lg border border-violet-300 px-3 py-2 text-sm" onClick={() => {setIndex(index + 1);setPhraseIndex(0);}}>Next lesson</button>}
       </div>
     </div>}
     {lessons.length>0 && <DeviceProgressControls history={history}/>}
     <details className="mt-3 text-sm">
       <summary className="cursor-pointer font-semibold">Course pathway</summary>
-      <ol className="mt-2 list-inside list-decimal space-y-2">{pathway.map(([title, outcome], position) => <li key={title}><strong>{title}</strong> · {position === 0 && lessons.length > 0 ? "Available" : "Planned"}<p>{outcome}</p></li>)}</ol>
+      <ol className="mt-2 list-inside list-decimal space-y-2">{pathway.map(([title, outcome], position) => <li key={title}><strong>{title}</strong> · {position === 0 && lessons.length > 0 ? "Guided lessons" : globalPilot&&liveEnabled?"AI conversation practice":"Planned"}<p>{outcome}</p></li>)}</ol>
     </details>
   </section>;
 }

@@ -2,7 +2,7 @@ import { isReviewedPilotBranch, type PilotBranchSettings } from "./pilotEnvironm
 import { isUnifiedWorkspacePreview } from "./previewScope";
 import { contextKey } from "./learningContext";
 import { buildUnifiedTutorPrompt, validateUnifiedChat, type UnifiedChatInput } from "./unifiedConversation";
-import { MAX_RESPONSE_CHARS, type TutorChatModel } from "./conversationBoundary";
+import { MAX_RESPONSE_CHARS, GLOBAL_CHAT_LIMITS, type TutorChatMessage } from "./conversationBoundary";
 
 export function isUnifiedPreview(environment: string | undefined, branch: string | undefined): boolean {
   return environment === "preview" && branch === "feature/unified-ai-tutor";
@@ -21,10 +21,10 @@ function reply(status: number, body: object): Response {
 /** Preview transport: validation by default, generation only after all independent gates. */
 export async function handleUnifiedPreviewRequest(
   request: Request, settings: PilotBranchSettings & { enabled?: boolean; budgetApproved?: boolean; accessVerified?: boolean },
-  provider?: TutorChatModel,
+  provider?: (prompt:string,messages:readonly TutorChatMessage[],input:UnifiedChatInput)=>Promise<string>,
   teachingContext?: (input: UnifiedChatInput) => Promise<string>,
   onCompleted?: (input: UnifiedChatInput) => Promise<void>,
-  streamProvider?: (prompt:string,messages:UnifiedChatInput["messages"],signal:AbortSignal)=>AsyncIterable<string>,
+  streamProvider?: (prompt:string,messages:UnifiedChatInput["messages"],signal:AbortSignal,input:UnifiedChatInput)=>AsyncIterable<string>,
 ): Promise<Response> {
   if (!settings.globalVerified && !isUnifiedWorkspacePreview(settings.environment, settings.branch)) return reply(404, { error: "not_found" });
   if (request.method !== "POST") return reply(405, { error: "method_not_allowed" });
@@ -37,8 +37,9 @@ export async function handleUnifiedPreviewRequest(
   if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
     return reply(415, { error: "unsupported_media_type" });
   }
+  const maxBytes=settings.globalVerified?GLOBAL_CHAT_LIMITS.requestBytes:MAX_BYTES;
   const length = Number(request.headers.get("content-length") ?? "0");
-  if (!Number.isSafeInteger(length) || length < 0 || length > MAX_BYTES) return reply(413, { error: "payload_too_large" });
+  if (!Number.isSafeInteger(length) || length < 0 || length > maxBytes) return reply(413, { error: "payload_too_large" });
   let input: UnifiedChatInput | null;
   try {
     const reader = request.body?.getReader();
@@ -50,7 +51,7 @@ export async function handleUnifiedPreviewRequest(
         const { done, value } = await reader.read();
         if (done) break;
         size += value.byteLength;
-        if (size > MAX_BYTES) {
+        if (size > maxBytes) {
           await reader.cancel().catch(() => undefined);
           return reply(413, { error: "payload_too_large" });
         }
@@ -58,9 +59,10 @@ export async function handleUnifiedPreviewRequest(
       }
       raw += decoder.decode();
     } finally { reader.releaseLock(); }
-    input = validateUnifiedChat(JSON.parse(raw) as unknown);
+    input = validateUnifiedChat(JSON.parse(raw) as unknown,settings.globalVerified===true);
   } catch { return reply(400, { error: "invalid_json" }); }
   if (!input) return reply(400, { error: "invalid_chat" });
+  const responseLimit=settings.globalVerified?(input.depth==="deep"?GLOBAL_CHAT_LIMITS.responseChars:2400):MAX_RESPONSE_CHARS;
   const metadata = { context: contextKey(input.context), mode: input.mode };
   if (!unifiedLiveAllowed(settings)) return reply(200, { status: "validated", ...metadata, live: false });
   if (!provider) return reply(503, { error: "model_unavailable" });
@@ -76,9 +78,9 @@ export async function handleUnifiedPreviewRequest(
           try{
             ctrl.signal.throwIfAborted();
             let total=0;
-            for await(const delta of streamProvider(prompt,input.messages,ctrl.signal)){
+            for await(const delta of streamProvider(prompt,input.messages,ctrl.signal,input)){
               if(ctrl.signal.aborted)break;
-              const chunk=delta.slice(0,MAX_RESPONSE_CHARS-total);total+=chunk.length;if(chunk)send({delta:chunk});if(total>=MAX_RESPONSE_CHARS)break;
+              const chunk=delta.slice(0,responseLimit-total);total+=chunk.length;if(chunk)send({delta:chunk});if(total>=responseLimit)break;
             }
             if(!ctrl.signal.aborted){if(!total)throw Error("Empty reply");if(onCompleted)await onCompleted(input).catch(()=>undefined);send({status:"answered",...metadata,live:true});}
           }catch(error){if(!ctrl.signal.aborted)send({error:error instanceof TutorQuotaUnavailable?"quota_unavailable":"model_unavailable"});}
@@ -88,10 +90,10 @@ export async function handleUnifiedPreviewRequest(
       });
       return new Response(stream,{headers:{"Content-Type":"application/x-ndjson","Cache-Control":"no-store","X-Accel-Buffering":"no"}});
     }
-    const result = await provider(prompt, input.messages);
+    const result = await provider(prompt, input.messages,input);
     if (typeof result !== "string" || !result.trim()) return reply(502, { error: "model_unavailable" });
     if (onCompleted) await onCompleted(input).catch(() => undefined);
-    return reply(200, { status: "answered", ...metadata, live: true, response: result.trim().slice(0, MAX_RESPONSE_CHARS) });
+    return reply(200, { status: "answered", ...metadata, live: true, response: result.trim().slice(0, responseLimit) });
   } catch (error) {
     return error instanceof TutorQuotaUnavailable ? reply(429, { error: "quota_unavailable" }) : reply(502, { error: "model_unavailable" });
   }
