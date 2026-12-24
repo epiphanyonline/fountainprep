@@ -406,7 +406,7 @@ export default function UnifiedTutorWorkspace({ globalPilot = false, liveEnabled
               {message.role === "assistant" && <button type="button" className="mt-2 text-xs font-semibold text-violet-700" onClick={() => void copyAnswer(index, message.content)}>{copied === index ? "Copied" : "Copy answer"}</button>}
               {message.role === "assistant" && (voiceEnabled && (!voiceTurn || index === history.length - 1)
                 ? <SpokenReply key={message.content} text={message.content} context={context} playOnLoad />
-                : <DeviceReadAloud key={message.content} text={message.content} context={context} />)}
+                : <DeviceReadAloud key={message.content} text={message.content} context={context} label={globalPilot?"Listen":"Listen to AYO"} allowBrowserVoice={globalPilot} />)}
             </div>)}
             {liveTurn && <div className="space-y-3">
               <div className="ml-6 whitespace-pre-wrap break-words rounded-xl bg-violet-700 p-4 text-sm text-white"><p className="mb-1 text-xs font-bold">You</p>{liveTurn.question}</div>

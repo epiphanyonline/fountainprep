@@ -1,0 +1,46 @@
+/* Keep the new learning workspace independent of the established booking UI. */
+.global-learning {
+  font-size: 15px;
+  line-height: 1.5;
+}
+.global-learning input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.global-learning select,
+.global-learning textarea {
+  border-color: #d8dce5;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.global-learning input[type="checkbox"],
+.global-learning input[type="radio"] {
+  width: 17px;
+  height: 17px;
+  min-width: 17px;
+  flex: 0 0 17px;
+  padding: 0;
+  margin: 2px 0 0;
+  accent-color: #6f42c1;
+  box-shadow: none;
+  vertical-align: middle;
+}
+.global-learning input[type="checkbox"]:focus-visible,
+.global-learning input[type="radio"]:focus-visible {
+  outline: 2px solid #7c3aed;
+  outline-offset: 3px;
+}
+.global-learning a[class*="text-white"] { color: white; }
+.global-learning a[class*="text-violet-700"] { color: #6d28d9; }
+.global-learning a[class*="text-violet-800"] { color: #5b21b6; }
+.global-learning a[class*="text-purple-700"] { color: #7e22ce; }
+.global-learning button[class~="border"] { border: 1px solid #d8dce5; }
+.global-learning button[class~="border-red-300"] { border-color: #fca5a5; }
+.global-learning button[class~="border-violet-200"] { border-color: #ddd6fe; }
+.global-learning button[class~="border-slate-600"] { border-color: #475569; }
+.global-learning button:focus-visible,
+.global-learning a:focus-visible { outline: 2px solid #7c3aed; outline-offset: 3px; }
+@media (max-width: 640px) {
+  .global-learning input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  .global-learning textarea,
+  .global-learning select { font-size: 16px; }
+}

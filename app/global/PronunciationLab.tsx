@@ -39,7 +39,7 @@ export default function PronunciationLab({context,phrase,liveEnabled}:{context:L
  }
  async function assess(){
   if(!liveEnabled||!wav.current||!validPracticeLanguage(language)||phase!=="idle")return;
-  const ctrl=new AbortController();request.current=ctrl;const version=generation.current;setPhase("reviewing");setStatus("AYO is listening to your recording…");setFeedback("");
+  const ctrl=new AbortController();request.current=ctrl;const version=generation.current;setPhase("reviewing");setStatus("Reviewing your recording…");setFeedback("");
   try{
    const token=(await supabase.auth.getSession()).data.session?.access_token;
    if(!token)throw Error("Sign in again for audio feedback.");
@@ -52,10 +52,10 @@ export default function PronunciationLab({context,phrase,liveEnabled}:{context:L
   }catch(err){if(version===generation.current&&!ctrl.signal.aborted)setStatus(err instanceof Error?err.message:"Could not assess audio.");}
   finally{if(version===generation.current){setPhase("idle");request.current=null;}}
  }
- return <section className="mt-4 rounded-xl border border-violet-200 bg-white p-4"><h3 className="font-bold">Pronunciation lab</h3><p className="mt-2 text-sm text-slate-600">Listen, repeat the reference phrase, then compare. {liveEnabled?"AYO can review your actual short audio recording and provide qualitative feedback. It is not a calibrated pronunciation or accent score; feedback is especially uncertain for tonal languages.":"Record and compare locally; AI audio feedback is disabled."}</p>
- <p className="mt-3 text-lg font-semibold">{phrase}</p><DeviceReadAloud text={phrase} context={context} label="Listen to reference (device voice)"/>
+ return <section className="mt-4 rounded-xl border border-violet-200 bg-white p-4"><h3 className="font-bold">Pronunciation lab</h3><p className="mt-2 text-sm text-slate-600">Listen, repeat the reference phrase, then compare. {liveEnabled?"The tutor can review your actual short audio recording and provide qualitative feedback. It is not a calibrated pronunciation or accent score; feedback is especially uncertain for tonal languages.":"Record and compare locally; AI audio feedback is disabled."}</p>
+ <p className="mt-3 text-lg font-semibold">{phrase}</p><DeviceReadAloud text={phrase} context={context} label="Listen to reference" allowBrowserVoice/>
  <div className="mt-3 flex flex-wrap gap-2"><button disabled={phase!=="idle"} className="rounded bg-violet-700 px-4 py-2 text-white disabled:opacity-50" onClick={()=>void begin()}>Record (up to 15 seconds)</button><button disabled={phase!=="recording"} onClick={()=>recorder.current?.stop()} className="rounded border px-3 py-2 disabled:opacity-40">Finish</button><button onClick={()=>{discard();setPhase("idle");setPreview("");setFeedback("");setStatus("Recording discarded.");}} className="rounded border px-3 py-2">Discard</button></div>
  <p role="status" className="mt-2 text-sm">{status}</p>{preview&&<><audio controls src={preview} className="mt-2 w-full"/>{liveEnabled&&<><p className="mt-3 text-xs text-slate-600">Record only the reference phrase. Audio is processed by the AI provider when you request feedback; Fountain Prep does not store it in learner progress. Each audio review consumes 2 shared trial credits and one daily request.</p><button disabled={phase!=="idle"} onClick={()=>void assess()} className="mt-3 rounded bg-violet-700 px-4 py-2 text-white disabled:opacity-50">Send audio for AI pronunciation feedback</button></>}</>}
- {feedback&&<div className="mt-3 whitespace-pre-wrap rounded-lg bg-violet-50 p-3 text-sm"><strong>AYO audio feedback</strong><p>{feedback}</p></div>}
+ {feedback&&<div className="mt-3 whitespace-pre-wrap rounded-lg bg-violet-50 p-3 text-sm"><strong>Pronunciation feedback</strong><p>{feedback}</p></div>}
  </section>;
 }

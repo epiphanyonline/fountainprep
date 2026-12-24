@@ -1,120 +1,135 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
-import Image from "next/image";
+import {BriefcaseBusiness,ChevronRight,Download,MessageCircle,Video,VideoOff,StopCircle} from "lucide-react";
 import AnimatedAvatar from "./AnimatedAvatar";
 import {useGlobalProgress} from "./ProgressProvider";
-import {supabase} from "@/app/lib/supabase";
-import {interviewTopic,parseInterviewFeedback} from "./interviewFeedback";
-import LearnerUsagePanel from "@/features/ai-tutor/LearnerUsagePanel";
-import { roles } from "./questions";
+import {interviewTopic,parseInterviewFeedback,parseInterviewOpening,interviewHistory,interviewReport} from "./interviewFeedback";
+import {requestPrivateChat} from "./privateChatClient";
+import PrivateTopicChat,{downloadPracticeNotes} from "./PrivateTopicChat";
+import VoiceDictation from "./VoiceDictation";
+import DeviceReadAloud from "@/features/ai-tutor/DeviceReadAloud";
+import {chooseDeviceVoice} from "@/features/ai-tutor/deviceVoiceSelection";
+import type {TutorChatMessage} from "@/features/ai-tutor/conversationBoundary";
+import TutorReply from "@/features/ai-tutor/TutorReply";
+import {roles} from "./questions";
 import {interviewPool,roleInterviewBank,competencyInterviewBank} from "./interviewBank";
+const context={kind:"general",subject:"professional-education"} as const;
+const criteria=["Answered directly","Explained my approach","Used a concrete example","Explained the outcome"];
+const primary="inline-flex items-center justify-center gap-2 rounded-lg bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-800 disabled:opacity-40";
+const secondary="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:border-violet-400 disabled:opacity-40";
 
 export default function InterviewCentre({liveEnabled=false}:{liveEnabled?:boolean}){
  const cloud=useGlobalProgress();
- const [avatar,setAvatar]=useState(true);
- const [ai,setAI]=useState(liveEnabled);
- const [reviews,setReviews]=useState<Record<number,string>>({});
- const [reviewing,setReviewing]=useState(false);
- const feedbackRequest=useRef<AbortController|null>(null);
- const [role,setRole]=useState(0);
- const [mode,setMode]=useState("mixed");
- const [length,setLength]=useState(10);
- const [jobFocus,setJobFocus]=useState("");
- const [variation,setVariation]=useState(0);
- const [level,setLevel]=useState("foundation");
- const [autoSpeak,setAutoSpeak]=useState(true);
- const [session,setSession]=useState<string[]>([]);
- const [started,setStarted]=useState(false);
- const [index,setIndex]=useState(0);
- const [answers,setAnswers]=useState<string[]>([]);
- const [checks,setChecks]=useState<Record<string,boolean>>({});
- const [camera,setCamera]=useState(false);
- const [error,setError]=useState("");
- const [speaking,setSpeaking]=useState(false);
- const video=useRef<HTMLVideoElement>(null);
- const stream=useRef<MediaStream|null>(null);
- const active=useRef(false);
- const pending=useRef(false);
- const cameraGeneration=useRef(0);
+ const [tab,setTab]=useState<"mock"|"coach">("mock"),[coachOpened,setCoachOpened]=useState(false),[role,setRole]=useState(0),[mode,setMode]=useState("mixed"),[level,setLevel]=useState("foundation"),[length,setLength]=useState(5),[jobFocus,setJobFocus]=useState(""),[custom,setCustom]=useState("");
+ const [ai,setAI]=useState(liveEnabled),[autoSpeak,setAutoSpeak]=useState(true),[started,setStarted]=useState(false),[session,setSession]=useState<string[]>([]),[index,setIndex]=useState(0);
+ const [answers,setAnswers]=useState<string[]>([]),[reviews,setReviews]=useState<Record<number,string>>({}),[generated,setGenerated]=useState<Record<number,boolean>>({}),[checks,setChecks]=useState<Record<string,boolean>>({}),[history,setHistory]=useState<TutorChatMessage[]>([]);
+ const [busy,setBusy]=useState(false),[error,setError]=useState(""),[speaking,setSpeaking]=useState(false),[listening,setListening]=useState(false),[camera,setCamera]=useState(false),[cameraPending,setCameraPending]=useState(false);
+ const request=useRef<AbortController|null>(null),prior=useRef<string[]>([]),mounted=useRef(true),video=useRef<HTMLVideoElement>(null),stream=useRef<MediaStream|null>(null),cameraGeneration=useRef(0),utterance=useRef<SpeechSynthesisUtterance|null>(null);
  useEffect(()=>{
-   active.current=true;
-   const value=new URLSearchParams(window.location.search).get("role");
-   if(value!==null && /^\d+$/.test(value) && Number(value)<roles.length) setRole(Number(value));
-   return ()=>{active.current=false;feedbackRequest.current?.abort();stream.current?.getTracks().forEach(t=>t.stop());if("speechSynthesis" in window)window.speechSynthesis.cancel();};
+  mounted.current=true;const value=new URLSearchParams(window.location.search).get("role");
+  if(value!==null&&/^\d+$/.test(value)&&Number(value)<roles.length)setRole(Number(value));
+  if("speechSynthesis" in window)window.speechSynthesis.getVoices();
+  return()=>{mounted.current=false;request.current?.abort();cameraGeneration.current++;stream.current?.getTracks().forEach(t=>t.stop());if(utterance.current&&"speechSynthesis" in window)window.speechSynthesis.cancel();};
  },[]);
- useEffect(()=>{if(camera && video.current)video.current.srcObject=stream.current;},[camera,started,index]);
- const pool=interviewPool(role,mode,level==="experienced");
- const questions=session;
- const guides=new Map([...roleInterviewBank(role),...competencyInterviewBank]);
- function guidance(q:string){return guides.get(q)??"Explain your approach and evidence, using the role and context. Review any AI feedback; a generated question may not have authored guidance.";}
- function start(){
-  const bank=[...pool];
-  // Rotate the remaining questions between attempts, preserving the first foundation question.
-  const first=bank.shift();const offset=bank.length?variation%bank.length:0;
-  const ordered=[...(first?[first]:[]),...bank.slice(offset),...bank.slice(0,offset)];
-  const selected=ordered.slice(0,length).map(([q])=>q);
-  setVariation(v=>v+Math.max(1,length-1));setSession(selected);setIndex(0);setStarted(true);if(autoSpeak)readQuestion(selected[0]);
+ useEffect(()=>{if(camera&&video.current)video.current.srcObject=stream.current;},[camera,tab,started,index]);
+ const pool=interviewPool(role,mode,level==="experienced"),guides=new Map([...roleInterviewBank(role),...competencyInterviewBank]),finished=started&&index>=session.length;
+ const guidance=(q:string)=>guides.get(q)??"Answer directly; explain the relevant role-specific approach and give a concrete fictional example. Review the feedback if you requested it.";
+ function stopVoice(){if("speechSynthesis" in window)window.speechSynthesis.cancel();utterance.current=null;setSpeaking(false);}
+ function readLocal(question:string){
+  if(!autoSpeak||!("speechSynthesis" in window)||typeof SpeechSynthesisUtterance==="undefined")return;
+  stopVoice();const voice=chooseDeviceVoice(window.speechSynthesis.getVoices(),"en-GB");
+  if(!voice)return; // The manual reader below offers explicit consent for browser-service voices.
+  const u=new SpeechSynthesisUtterance(question);u.voice=voice;u.lang=voice.lang;u.rate=0.91;
+  u.onend=u.onerror=()=>{if(utterance.current===u){utterance.current=null;if(mounted.current)setSpeaking(false);}};
+  utterance.current=u;setSpeaking(true);window.speechSynthesis.speak(u);
  }
- const finished=started&&index>=questions.length;
- const criteria=["I answered the question directly","I explained my approach clearly","I included a specific example or relevant detail","I explained the outcome or how I would measure success"];
- function stopVoice(){if("speechSynthesis" in window)window.speechSynthesis.cancel();setSpeaking(false);}
- function readQuestion(question:string){if(!("speechSynthesis" in window)){setError("Spoken questions are unavailable in this browser. Read the question on screen.");return;} stopVoice();const u=new SpeechSynthesisUtterance(question);u.lang="en-GB";u.rate=0.9;u.onend=()=>setSpeaking(false);u.onerror=()=>setSpeaking(false);setSpeaking(true);window.speechSynthesis.speak(u);}
- function speak(){readQuestion(questions[index]);}
- function stopCamera(){cameraGeneration.current++;stream.current?.getTracks().forEach(t=>t.stop());stream.current=null;setCamera(false);}
- async function toggleCamera(){if(camera){stopCamera();return;}if(pending.current)return;pending.current=true;const generation=cameraGeneration.current;try{const s=await navigator.mediaDevices.getUserMedia({video:true,audio:false});if(!active.current||generation!==cameraGeneration.current){s.getTracks().forEach(t=>t.stop());return;}stream.current=s;setCamera(true);setError("");}catch{if(active.current)setError("Camera unavailable or permission declined. You can continue without it.");}finally{pending.current=false;}}
- function reset(){feedbackRequest.current?.abort();feedbackRequest.current=null;setReviewing(false);setReviews({});stopVoice();stopCamera();setStarted(false);setSession([]);setIndex(0);setAnswers([]);setChecks({});setError("");}
- async function reviewAnswer(){
-   if(!liveEnabled||!ai||feedbackRequest.current||reviews[index]||!answers[index]?.trim())return;
-   const controller=new AbortController();
-   feedbackRequest.current=controller;setReviewing(true);setError("");
+ const stopCamera=useCallback(()=>{cameraGeneration.current++;stream.current?.getTracks().forEach(t=>t.stop());stream.current=null;setCamera(false);setCameraPending(false);},[]);
+ async function toggleCamera(){if(camera){stopCamera();return;}if(cameraPending)return;const gen=++cameraGeneration.current;setCameraPending(true);setError("");try{const s=await navigator.mediaDevices.getUserMedia({video:true,audio:false});if(!mounted.current||gen!==cameraGeneration.current){s.getTracks().forEach(t=>t.stop());return;}stream.current=s;setCamera(true);}catch{if(mounted.current&&gen===cameraGeneration.current)setError("Camera unavailable. You can continue without it.");}finally{if(mounted.current&&gen===cameraGeneration.current)setCameraPending(false);}}
+ function switchTab(next:"mock"|"coach"){if(busy||listening)return;stopVoice();stopCamera();if(next==="coach")setCoachOpened(true);setTab(next);}
+ function shuffle<T>(items:readonly T[]){const copy=[...items];for(let i=copy.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[copy[i],copy[j]]=[copy[j],copy[i]];}return copy;}
+ async function start(){
+  if(request.current||busy)return;setError("");setIndex(0);setAnswers([]);setReviews({});setChecks({});setHistory([]);setGenerated({});
+  const fresh=pool.filter(([q])=>!prior.current.includes(q)),old=pool.filter(([q])=>prior.current.includes(q));
+  const selected=[...shuffle(fresh),...shuffle(old)].slice(0,Math.min(pool.length,length)).map(([q])=>q);
+  if(custom.trim())selected[0]=custom.trim();
+  else if(ai&&liveEnabled){
+   const controller=new AbortController();request.current=controller;setBusy(true);
    try{
-     const token=(await supabase.auth.getSession()).data.session?.access_token;
-     if(!token)throw Error("Please sign in again to use AI feedback.");
-     controller.signal.throwIfAborted();
-     const content=JSON.stringify({question:questions[index],answer:answers[index].trim(),targetRole:jobFocus.trim()||undefined,experience:level});
-     if(content.length>1800)throw Error("Please shorten your answer to fit the pilot's text limit.");
-     const response=await fetch("/global/api/chat",{method:"POST",cache:"no-store",signal:controller.signal,headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({context:{kind:"general",subject:"professional-education"},mode:"practise",topic:interviewTopic(role,index===questions.length-1),messages:[{role:"user",content}]})});
-     if(response.status===429)throw Error("Your daily AI allowance is used. Continue with guided practice.");
-     if(response.status===403)throw Error("Your admin session is no longer authorised. Sign in again.");
-     if(!response.ok)throw Error("AI feedback is temporarily unavailable. You can continue with guided practice.");
-     const result=await response.json();
-     if(result.live!==true||result.status!=="answered"||typeof result.response!=="string")throw Error("Live AI feedback is unavailable.");
-     controller.signal.throwIfAborted();
-     const parsed=parseInterviewFeedback(result.response);
-     if(!active.current||feedbackRequest.current!==controller)return;
-     setReviews(previous=>({...previous,[index]:parsed.feedback}));
-     if(parsed.question&&index+1<questions.length&&!questions.includes(parsed.question)){
-       setSession(previous=>previous.map((question,i)=>i===index+1?parsed.question!:question));
-     }
-   }catch(err){if(active.current&&!controller.signal.aborted)setError(err instanceof Error?err.message:"AI feedback unavailable.");}
-   finally{if(feedbackRequest.current===controller){feedbackRequest.current=null;setReviewing(false);}}
+    const content=JSON.stringify({targetRole:jobFocus.trim()||roles[role][0],experience:level,interviewType:mode,previousQuestions:prior.current.slice(-6)});
+    const reply=await requestPrivateChat({context,mode:"practise",topic:interviewTopic(role,"opening"),messages:[{role:"user",content}],signal:controller.signal});
+    controller.signal.throwIfAborted();
+    const question=parseInterviewOpening(reply);if(!question)throw Error("The generated opening question was unavailable. Starting with a guided question instead.");
+    selected[0]=question;const duplicate=selected.findIndex((q,i)=>i>0&&q===question);if(duplicate>=0){const replacement=pool.find(([q])=>!selected.includes(q))?.[0];if(replacement)selected[duplicate]=replacement;else selected.splice(duplicate,1);}setGenerated({0:true});
+   }catch(e){if(!mounted.current||controller.signal.aborted)return;setError((e instanceof Error?e.message:"Live question unavailable.")+" You can continue with guided practice.");}
+   finally{if(request.current===controller){request.current=null;if(mounted.current)setBusy(false);}}
+  }
+  if(!mounted.current)return;setSession(selected);setStarted(true);prior.current=[...prior.current,...selected].slice(-70);readLocal(selected[0]);
  }
- const score=Object.values(checks).filter(Boolean).length;
- const button="rounded-xl bg-purple-700 px-5 py-3 font-semibold text-white hover:bg-purple-800";
- return <main className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900"><div className="mx-auto max-w-4xl">
- <Link href="/global" className="text-sm font-semibold text-purple-700">← Fountain Prep Global</Link>
- <h1 className="mt-4 text-3xl font-bold">Job Interview Preparation</h1>{liveEnabled&&<LearnerUsagePanel globalPilot key={Object.keys(reviews).length}/>}<p className="mt-2 text-slate-600">Choose a field and practise a realistic remote job interview with a virtual interviewer.</p>
- {!started?<section className="mt-6 space-y-5 rounded-2xl border bg-white p-6">
- <label className="block font-semibold">Job field<select className="mt-2 block w-full rounded-lg border p-3" value={role} onChange={e=>setRole(Number(e.target.value))}>{roles.map((r,i)=><option key={r[0]} value={i}>{r[0]}</option>)}</select></label>
- <label className="block font-semibold">Interview type<select className="mt-2 block w-full rounded-lg border p-3" value={mode} onChange={e=>setMode(e.target.value)}><option value="mixed">Mixed interview</option><option value="technical">Role-specific interview</option><option value="competency">Competency interview</option></select></label>
- <label className="block font-semibold">Practice focus<select className="mt-2 block w-full rounded-lg border p-3" value={level} onChange={e=>setLevel(e.target.value)}><option value="foundation">Foundation (general questions first)</option><option value="experienced">Experienced (technical questions first)</option></select></label><label className="block font-semibold">Session length<select className="mt-2 block w-full rounded-lg border p-3" value={length} onChange={e=>setLength(Number(e.target.value))}><option value={10}>Focused — up to 10 questions</option><option value={20}>Extended — up to 20 questions</option><option value={40}>Full interview — all available questions</option></select></label><p className="text-sm text-violet-800 font-semibold">{pool.length} original questions in this selection · repeat with a fresh order.</p><label className="block font-semibold">Optional job focus<input className="mt-2 block w-full rounded-lg border p-3" value={jobFocus} maxLength={140} onChange={e=>setJobFocus(e.target.value)} placeholder="e.g. Junior SQL analyst, reporting role, stakeholder management"/></label>{liveEnabled&&<><label className="flex gap-2"><input type="checkbox" checked={ai} onChange={e=>setAI(e.target.checked)}/> Adaptive AI feedback and follow-up questions</label><p className="text-sm text-slate-600">AI reviews your submitted text and can adapt the next question. Each review uses 1 shared trial credit and one request from your daily AYO allowance. Use fictional examples only.</p></>}<label className="flex gap-2"><input type="checkbox" checked={autoSpeak} onChange={e=>setAutoSpeak(e.target.checked)}/> Automatically read questions aloud</label><p className="text-sm text-slate-600">{ai?"The interview starts with a prepared question. Submit a written answer to receive personalised feedback and a follow-up.":"Questions are pre-written. Speak privately or type notes, then compare your answers with model guidance."}</p>
- <label className="flex gap-2"><input type="checkbox" checked={avatar} onChange={e=>setAvatar(e.target.checked)}/> Use animated interviewer (uncheck for founder portrait)</label><button className={button} onClick={start}>Start interview</button></section>:finished?<section className="mt-6 rounded-2xl border bg-white p-6">
- <h2 className="text-2xl font-bold">Interview complete</h2><p className="mt-2">Your self-assessment: {score} of {questions.length*criteria.length} criteria checked. This is not an AI assessment or hiring prediction.</p>
- <div className="mt-5 space-y-4">{questions.map((q,i)=><article key={i} className="rounded-xl border p-4"><h3 className="font-semibold">{i+1}. {q}</h3><p className="mt-2 whitespace-pre-wrap text-sm">{answers[i]||"No typed notes — review your spoken practice."}</p>{reviews[i]?<p className="mt-2 whitespace-pre-wrap rounded-lg bg-violet-50 p-3 text-sm"><strong>AI practice feedback:</strong> {reviews[i]}</p>:<p className="mt-2 text-sm text-slate-600">Model answer guidance: {guidance(q)}</p>}</article>)}</div>
- <button className={button+" mt-5"} onClick={reset}>Practise again</button></section>:<section className="mt-6 space-y-5">
- <div className="grid gap-3 rounded-2xl bg-slate-900 p-4 text-white sm:grid-cols-2">
- <div className="flex min-h-44 flex-col items-center justify-center rounded-xl bg-slate-800">{avatar?<AnimatedAvatar size={120} speaking={speaking} thinking={reviewing}/>:<div className={"relative h-24 w-24 overflow-hidden rounded-full border-4 "+(speaking?"border-green-400":"border-purple-400")}><Image src="/images/ayotunde/ayotunde-fasanmi.png" alt="Fountain Prep interviewer portrait" fill sizes="96px" className="object-cover object-top"/></div>}<p className="mt-3 font-semibold">Virtual interviewer</p><p className="text-xs text-slate-300">{avatar?"Animated illustration · device voice":"Founder portrait · synthetic browser voice"}</p><p className="text-sm text-slate-300" aria-live="polite">{speaking?"Speaking":"Ready"}</p></div>
- <div className="flex min-h-44 flex-col items-center justify-center overflow-hidden rounded-xl bg-slate-800">{camera?<video ref={video} autoPlay muted playsInline className="max-h-56 w-full object-contain"/>:<p className="text-sm">Camera off</p>}<button className="m-2 rounded-lg border border-slate-500 px-3 py-2 text-sm" onClick={toggleCamera}>{camera?"Turn camera off":"Enable camera preview"}</button></div></div>
- {error&&<p role="status" className="text-sm text-red-700">{error}</p>}
- <div className="rounded-2xl border bg-white p-6"><p className="text-sm font-semibold text-purple-700">Question {index+1} of {questions.length}</p><h2 className="mt-2 text-xl font-bold">{questions[index]}</h2><button onClick={speaking?stopVoice:speak} className="mt-3 rounded-lg border px-4 py-2">{speaking?"Stop reading":"Read question aloud"}</button>
- <label className="mt-5 block font-semibold">{ai?"Your answer (type or use your keyboard’s dictation)":"Optional answer notes"}<textarea className="mt-2 block min-h-28 w-full rounded-lg border p-3" maxLength={ai?Math.max(80,1470-questions[index].length-jobFocus.length):4000} disabled={reviewing||!!reviews[index]} value={answers[index]||""} onChange={e=>setAnswers(prev=>{const next=[...prev];next[index]=e.target.value;return next;})} placeholder="Speak your answer privately or write notes here."/></label>
- {liveEnabled&&ai&&<div className="mt-4 space-y-3">
- {reviews[index]?<div role="status" className="rounded-lg bg-violet-50 p-4 whitespace-pre-wrap text-sm"><strong>AYO interview feedback</strong><p className="mt-2">{reviews[index]}</p>{index+1<questions.length&&<p className="mt-2 text-xs">The next question may be adapted to your answer.</p>}</div>:<button type="button" className={button+" disabled:opacity-50"} disabled={reviewing||!answers[index]?.trim()} onClick={()=>void reviewAnswer()}>{reviewing?"Reviewing your answer…":"Get AI feedback"}</button>}
- {reviewing&&<button type="button" className="text-sm font-semibold underline" onClick={()=>feedbackRequest.current?.abort()}>Cancel request</button>}
- </div>}
- <fieldset className="mt-5 space-y-2"><legend className="mb-2 font-semibold">Review your answer</legend>{criteria.map((c,i)=><label key={c} className="flex gap-2 text-sm"><input type="checkbox" checked={!!checks[index+":"+i]} onChange={e=>setChecks(prev=>({...prev,[index+":"+i]:e.target.checked}))}/>{c}</label>)}</fieldset>
- <div className="mt-6 flex flex-wrap gap-3"><button disabled={reviewing} className={button+" disabled:opacity-50"} onClick={()=>{stopVoice();if(index===questions.length-1){stopCamera();cloud?.record({scope:"interview:"+role,item:"self-assessment",correct:score,total:questions.length*criteria.length});}else if(autoSpeak)readQuestion(questions[index+1]);setIndex(i=>i+1);}}>{index===questions.length-1?"Finish interview":"Next question"}</button><button className="rounded-xl border px-4 py-3" onClick={reset}>End session</button></div></div></section>}
- <p className="mt-6 text-xs text-slate-500">Camera preview stays in this page. Guided notes stay local; when you request AI feedback, the question and typed answer are sent to the AI provider. Do not include private or employer information. Browser speech synthesis may use the device or browser provider's speech service. Avoid including confidential information. Refreshing clears your practice.</p>
- </div></main>;
+ function setAnswer(text:string){setAnswers(prev=>{const next=[...prev];next[index]=text.slice(0,2600);return next;});}
+ function appendAnswer(text:string){setAnswers(prev=>{const next=[...prev];next[index]=((next[index]??"")+" "+text).trim().slice(0,2600);return next;});}
+ async function reviewAnswer(){
+  if(!liveEnabled||!ai||request.current||reviews[index]||!answers[index]?.trim()||listening)return;
+  stopVoice();const i=index,controller=new AbortController();request.current=controller;setBusy(true);setError("");
+  try{
+   const content=JSON.stringify({question:session[i],answer:answers[i].trim(),targetRole:jobFocus.trim()||roles[role][0],experience:level,interviewType:mode});
+   const messages=interviewHistory(history,content);
+   const reply=await requestPrivateChat({context,mode:"practise",topic:interviewTopic(role,i===session.length-1),messages,signal:controller.signal});
+   controller.signal.throwIfAborted();if(!mounted.current||request.current!==controller)return;
+   const parsed=parseInterviewFeedback(reply);setReviews(prev=>({...prev,[i]:parsed.feedback}));
+   setHistory(prev=>[...prev,{role:"user",content},{role:"assistant",content:reply}].slice(-16) as TutorChatMessage[]);
+   if(parsed.question&&i+1<session.length&&!session.includes(parsed.question)&&!prior.current.includes(parsed.question)){
+    setSession(prev=>prev.map((q,j)=>j===i+1?parsed.question!:q));setGenerated(prev=>({...prev,[i+1]:true}));prior.current=[...prior.current,parsed.question].slice(-70);
+   }
+  }catch(err){if(mounted.current&&!controller.signal.aborted)setError(err instanceof Error?err.message:"AI feedback unavailable.");}
+  finally{if(request.current===controller){request.current=null;if(mounted.current)setBusy(false);}}
+ }
+ function advance(){if(busy||listening)return;stopVoice();if(index+1===session.length){stopCamera();cloud?.record({scope:"interview:"+role,item:"self-assessment",correct:Object.values(checks).filter(Boolean).length,total:session.length*criteria.length});}else readLocal(session[index+1]);setIndex(i=>i+1);}
+ function reset(){if(listening||busy)return;stopVoice();stopCamera();setStarted(false);setSession([]);setAnswers([]);setReviews({});setChecks({});setHistory([]);setGenerated({});setIndex(0);setError("");}
+ function retry(){if(!window.confirm("Retry the same questions? Save your current review first if needed."))return;stopVoice();setAnswers([]);setReviews({});setChecks({});setHistory([]);setIndex(0);setError("");readLocal(session[0]);}
+ function finishEarly(){if(window.confirm("End this interview and review your answers so far?")){stopVoice();stopCamera();setIndex(session.length);}}
+ const save=()=>downloadPracticeNotes("fountainprep-interview-practice.txt",interviewReport(roles[role][0]+(jobFocus?" · "+jobFocus:""),session,answers,reviews,guidance));
+ return <main className="mx-auto max-w-4xl px-4 py-5 text-slate-900 sm:px-6">
+  <Link href="/global" className="text-sm font-semibold text-violet-800">← All learning centres</Link>
+  <div className="mb-4 mt-3"><h1 className="text-2xl font-bold tracking-tight">Job Interview Preparation</h1><p className="mt-1 text-sm text-slate-600">Practise an interview, get targeted feedback, or ask your own career-preparation questions.</p></div>
+  <div className="mb-4 flex gap-2 rounded-xl border border-slate-200 bg-slate-50 p-1" aria-label="Interview preparation modes">
+   <button type="button" aria-pressed={tab==="mock"} disabled={busy||listening} onClick={()=>switchTab("mock")} className={"flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold "+(tab==="mock"?"bg-white text-violet-800 shadow-sm":"text-slate-600")}><BriefcaseBusiness size={17}/>Mock interview</button>
+   <button type="button" aria-pressed={tab==="coach"} disabled={busy||listening} onClick={()=>switchTab("coach")} className={"flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold "+(tab==="coach"?"bg-white text-violet-800 shadow-sm":"text-slate-600")}><MessageCircle size={17}/>Ask an interview question</button>
+  </div>
+  {coachOpened&&<div hidden={tab!=="coach"}><div className="mb-3 rounded-xl border border-slate-200 bg-white p-3"><label className="text-xs font-semibold text-slate-600">Job field<select value={role} disabled={started} onChange={e=>setRole(+e.target.value)} className="mt-1 block w-full">{roles.map((r,i)=><option key={r[0]} value={i}>{r[0]}</option>)}</select></label>{started&&<p className="mt-1 text-xs text-slate-500">Field locked to the current mock interview.</p>}</div><PrivateTopicChat key={role+":"+jobFocus} title={roles[role][0]+" interview coach"} context={context} topic={interviewTopic(role,"coach")} roleFocus={jobFocus.trim()||roles[role][0]} suggestions={["What questions are common in this role?","How should I structure a strong answer?","Help me prepare a STAR example.","What should I ask the interviewer?"]} liveEnabled={liveEnabled} active={tab==="coach"} voice/></div>}
+  <div hidden={tab!=="mock"}>
+  {!started?<section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+   <h2 className="font-semibold">Set up your interview</h2>
+   <div className="mt-3 grid gap-3 sm:grid-cols-2"><label className="text-sm font-medium">Job field<select disabled={busy} value={role} onChange={e=>setRole(+e.target.value)} className="mt-1 block w-full">{roles.map((r,i)=><option key={r[0]} value={i}>{r[0]}</option>)}</select></label>
+   <label className="text-sm font-medium">Interview type<select disabled={busy} value={mode} onChange={e=>setMode(e.target.value)} className="mt-1 block w-full"><option value="mixed">Mixed</option><option value="technical">Role-specific / technical</option><option value="competency">Competency / behavioural</option></select></label>
+   <label className="text-sm font-medium">Experience<select disabled={busy} value={level} onChange={e=>setLevel(e.target.value)} className="mt-1 block w-full"><option value="foundation">Entry / junior</option><option value="experienced">Experienced</option></select></label>
+   <label className="text-sm font-medium">Number of questions<select disabled={busy} value={length} onChange={e=>setLength(+e.target.value)} className="mt-1 block w-full">{[5,10,20,40].map(n=><option key={n} value={n}>{n===40?"All available":n}</option>)}</select></label></div>
+   <label className="mt-3 block text-sm font-medium">Specific job title or focus <span className="text-xs font-normal text-slate-500">(optional)</span><input value={jobFocus} disabled={busy} maxLength={140} onChange={e=>setJobFocus(e.target.value)} placeholder="e.g. Finance officer, junior SQL analyst" className="mt-1 block w-full"/></label>
+   <details className="mt-3 rounded-lg border border-slate-200 p-3"><summary className="cursor-pointer text-sm font-semibold text-violet-800">Practise a question of my own</summary><label className="mt-2 block text-sm">Opening question<textarea disabled={busy} rows={2} maxLength={250} value={custom} onChange={e=>setCustom(e.target.value)} placeholder="Paste or type the interview question you want to practise." className="mt-1 block w-full"/></label></details>
+   <div className="mt-4 space-y-2 border-t border-slate-100 pt-3">{liveEnabled&&<label className="flex items-start gap-2 text-sm"><input disabled={busy} type="checkbox" checked={ai} onChange={e=>setAI(e.target.checked)}/><span><strong>Adaptive AI feedback and follow-up questions</strong><span className="block text-xs font-normal text-slate-500">New question and review each use 1 trial credit; guided practice is free.</span></span></label>}
+   <label className="flex items-start gap-2 text-sm"><input disabled={busy} type="checkbox" checked={autoSpeak} onChange={e=>setAutoSpeak(e.target.checked)}/><span>Read questions aloud when an offline voice is available</span></label></div>
+   <div className="mt-4 flex flex-wrap items-center justify-between gap-2"><div className="text-xs text-slate-500">{pool.length} original guided questions · fresh selection each attempt</div><button disabled={busy} onClick={()=>void start()} className={primary}>{busy?"Preparing interview…":ai&&liveEnabled&&!custom.trim()?"Start interview · 1 credit":"Start interview"}<ChevronRight size={16}/></button>{busy&&<button type="button" onClick={()=>request.current?.abort()} className={secondary}>Cancel</button>}</div>
+  </section>:finished?<section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5"><div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-bold text-lg">Interview review</h2><p className="text-xs text-slate-500">{answers.filter(a=>a?.trim()).length} answered · {Object.keys(reviews).length} AI reviews</p></div><button onClick={save} className={secondary}><Download size={16}/>Save preparation notes</button></div>
+   <div className="mt-3 divide-y divide-slate-100">{session.map((q,i)=><article key={i} className="py-3"><h3 className="font-semibold text-sm">{i+1}. {q}</h3><p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{answers[i]||"Not answered"}</p><div className="mt-2 rounded-lg bg-slate-50 p-3 text-sm"><strong className="text-xs">{reviews[i]?"AI feedback":"Suggested approach"}</strong>{reviews[i]?<TutorReply text={reviews[i]}/>:<p className="mt-1">{guidance(q)}</p>}</div></article>)}</div><div className="mt-3 flex flex-wrap gap-2"><button onClick={reset} className={primary}>Practise again</button><button onClick={retry} className={secondary}>Retry these questions</button><button onClick={()=>switchTab("coach")} className={secondary}>Ask a follow-up question</button></div><p className="mt-3 text-xs text-slate-500">Preparation notes download to your device; not stored as account chat history.</p>
+  </section>:<section className="space-y-3">
+   <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-900 p-3 text-white">
+    <div className="flex items-center gap-3"><AnimatedAvatar size={52} speaking={speaking} thinking={busy}/><div><p className="text-sm font-semibold">Practice interviewer</p><p className="text-xs text-slate-300">{busy?"Reviewing…":speaking?"Speaking":listening?"Listening to your answer":generated[index]?"Live AI-generated question":custom.trim()&&index===0?"Your question":"Guided practice question"}</p></div></div>
+    <button disabled={cameraPending} onClick={()=>void toggleCamera()} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-600 px-2.5 py-2 text-xs font-medium text-white">{camera?<VideoOff size={16}/>:<Video size={16}/>} {camera?"Camera off":cameraPending?"Requesting…":"Camera preview"}</button>
+   </div>{camera&&<video ref={video} autoPlay muted playsInline className="max-h-36 rounded-xl bg-slate-900 object-contain"/>}
+   <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+    <div className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-600"><span>{roles[role][0]}</span><span>Question {index+1} / {session.length}</span></div><progress className="mt-2 h-1.5 w-full accent-violet-700" value={index+1} max={session.length} aria-label="Interview progress"/>
+    <h2 className="mt-3 text-lg font-bold leading-snug">{session[index]}</h2>
+    {speaking?<button onClick={stopVoice} className={secondary+" mt-2"}><StopCircle size={15}/>Stop reading</button>:<DeviceReadAloud key={index+":"+session[index]} text={session[index]} context={{kind:"general",subject:"english"}} allowBrowserVoice label="Read question aloud"/>}
+    <label className="mt-4 block text-sm font-semibold">Your answer<textarea aria-label="Your answer" rows={5} maxLength={2600} value={answers[index]??""} disabled={busy||!!reviews[index]} onChange={e=>setAnswer(e.target.value)} placeholder="Speak or type your answer. Review the transcript before submitting." className="mt-1 w-full"/></label>
+    {!reviews[index]&&<VoiceDictation key={index+":"+tab} disabled={busy||tab!=="mock"} onStart={stopVoice} onListeningChange={setListening} onTranscript={appendAnswer}/>}
+    {liveEnabled&&ai&&!reviews[index]&&<div className="mt-3 flex flex-wrap gap-2"><button onClick={()=>void reviewAnswer()} disabled={busy||listening||!answers[index]?.trim()} className={primary}>{busy?"Reviewing…":"Submit answer · 1 credit"}</button>{busy&&<button onClick={()=>request.current?.abort()} className={secondary}>Cancel</button>}</div>}
+    {!!reviews[index]&&<div className="mt-3 rounded-lg border border-violet-100 bg-violet-50 p-3 text-sm"><h3 className="mb-1 font-semibold">Interview feedback</h3><TutorReply text={reviews[index]}/>{index+1<session.length&&<p className="mt-2 text-xs text-slate-600">{generated[index+1]?"The next question has been generated from your interview.":"Continue with another guided question."}</p>}</div>}
+    <details className="mt-3 rounded-lg border border-slate-200 p-3"><summary className="cursor-pointer text-sm font-semibold text-slate-700">Self-review &amp; model approach</summary><p className="mt-2 text-sm">{guidance(session[index])}</p><div className="mt-3 grid gap-2 sm:grid-cols-2">{criteria.map((c,i)=><label className="flex items-center gap-2 text-sm" key={c}><input type="checkbox" checked={!!checks[index+":"+i]} onChange={e=>setChecks(prev=>({...prev,[index+":"+i]:e.target.checked}))}/>{c}</label>)}</div></details>
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-2"><button disabled={busy||listening} onClick={finishEarly} className="text-sm font-semibold text-slate-600 underline">End &amp; review</button><button disabled={busy||listening} onClick={advance} className={reviews[index]||!ai?primary:secondary}>{index+1===session.length?"Finish interview":reviews[index]||!ai?"Next question":"Next without AI feedback"}<ChevronRight size={16}/></button></div>
+   </div>
+  </section>}
+  </div>
+  {error&&<p role="alert" className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{error}</p>}
+  <p className="mt-4 text-xs leading-relaxed text-slate-500">Practice only, not a hiring assessment. Camera preview is local. AI feedback reviews submitted text, not vocal delivery. Use fictional examples; save notes if you want to revisit them.</p>
+ </main>;
 }
