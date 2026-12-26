@@ -9,7 +9,7 @@ import {languageScenarios} from "./LanguageConversationStudio";
 type Language=typeof LANGUAGES[number];
 type Level="foundation"|"everyday"|"intermediate"|"advanced";
 const levels=[["foundation","Beginner"],["everyday","Everyday conversation"],["intermediate","Intermediate"],["advanced","Advanced"]] as const;
-export default function GlobalLanguageCentre({language,lessons,liveEnabled,goal}:{language?:string;lessons:Record<string,LanguageLesson[]>;liveEnabled:boolean;goal?:string}){
+export default function GlobalLanguageCentre({language,lessons,liveEnabled,goal,speechPreparationEnabled=false}:{language?:string;lessons:Record<string,LanguageLesson[]>;liveEnabled:boolean;goal?:string;speechPreparationEnabled?:boolean}){
  const [selected,setSelected]=useState<Language>(LANGUAGES.includes(language as Language)?language as Language:"spanish"),[level,setLevel]=useState<Level>("foundation"),[tab,setTab]=useState<"conversation"|"lessons">("conversation"),[scenario,setScenario]=useState(goal?"Let's practise "+goal+" conversation.":"Let's have a short conversation."),[generation,setGeneration]=useState(0),[lessonDraft,setLessonDraft]=useState(""),[hasConversation,setHasConversation]=useState(false);
  const context=parseLearningContext({kind:"language",language:selected,level:"foundation"}) as LearningContext;
  const name=LANGUAGE_LABELS[selected];
@@ -23,6 +23,6 @@ export default function GlobalLanguageCentre({language,lessons,liveEnabled,goal}
    <PrivateTopicChat key={selected+":"+level+":"+generation} title={name+" conversation"} context={context} mode="practise" languageLevel={level} assistantLabel="Tutor" initialQuestion={lessonDraft} startQuestion={lessonDraft||scenario} onSent={()=>setHasConversation(true)} suggestions={["Let’s practise introductions.","Help me order a meal.","Explain how to pronounce a phrase.","Explain a useful everyday phrase."]} voice active={tab==="conversation"} liveEnabled={liveEnabled}/>
    <p className="mt-2 text-xs text-slate-500">Speech-to-text is not pronunciation scoring. Use the pronunciation exercises for recording and feedback.</p>
   </div>
-  {tab==="lessons"&&<LanguageCourse key={selected} language={name} lessons={lessons[selected]??[]} context={context} globalPilot disabled={false} liveEnabled={liveEnabled} onPractice={lesson=>{if(hasConversation&&!window.confirm("Start a new conversation for this lesson? Save notes first if needed."))return;setHasConversation(false);setLessonDraft("Let's practise "+lesson.title+".");setGeneration(v=>v+1);setTab("conversation");}}/>}
+  {tab==="lessons"&&<LanguageCourse key={selected} language={name} lessons={lessons[selected]??[]} context={context} globalPilot speechPreparationEnabled={speechPreparationEnabled} disabled={false} liveEnabled={liveEnabled} onPractice={lesson=>{if(hasConversation&&!window.confirm("Start a new conversation for this lesson? Save notes first if needed."))return;setHasConversation(false);setLessonDraft("Let's practise "+lesson.title+".");setGeneration(v=>v+1);setTab("conversation");}}/>}
  </main>;
 }

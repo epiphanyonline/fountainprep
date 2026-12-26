@@ -11,12 +11,9 @@ import UnifiedTutorWorkspace from "@/features/ai-tutor/UnifiedTutorWorkspace";
 import InterviewCentre from "./InterviewCentre";
 import ExamPreparationCentre from "./ExamPreparationCentre";
 import {validExam} from "./exam/catalogue";
-import {getLanguageCurriculum,hasLanguageCurriculum} from "@/app/data/fountaintalk";
-import {spanishCurriculum} from "@/app/data/fountaintalk/spanish";
-import {expandFoundation} from "@/app/data/fountaintalk/shared/foundationExpansion";
-import {LANGUAGES,learningEntryContext,parseLearningContext} from "@/features/ai-tutor/learningContext";
-import {expandedLanguageLessons} from "./languageExpansion";
-import type {LanguageLesson} from "@/features/ai-tutor/LanguageCourse";
+import {learningEntryContext,parseLearningContext} from "@/features/ai-tutor/learningContext";
+import {lessonBank} from "./languageLessonBank";
+import {referencePreparationEnabled} from "./spitchReference";
 import GlobalHome from "./GlobalHome";
 import GlobalLanguageCentre from "./GlobalLanguageCentre";
 import FinancialLiteracyCentre from "./FinancialLiteracyCentre";
@@ -24,19 +21,6 @@ import FinanceQuestionPage from "./FinanceQuestionPage";
 import LiveTutorCentre from "./LiveTutorCentre";
 export const dynamic="force-dynamic";
 export const metadata:Metadata={title:"Fountain Prep Global · Private pilot",robots:{index:false,follow:false}};
-function lessonBank(){
-  return Object.fromEntries(LANGUAGES.map(language=>{
-    const curriculum=language==="spanish"?spanishCurriculum:hasLanguageCurriculum(language)?getLanguageCurriculum(language):undefined;
-    const foundation=curriculum?.courses.find(item=>item.level==="foundation");
-    const course=foundation&&foundation.units.length===1?expandFoundation(foundation):foundation;
-    const lessons:LanguageLesson[]=course?.units.flatMap(unit=>unit.lessons.map(lesson=>({
-      id:lesson.id,unit:unit.title,unitId:unit.id,title:lesson.title,objective:lesson.objective,
-      practice:(()=>{const step=lesson.steps.find(item=>item.type==="roleplay"&&item.expectedPhrase)??lesson.steps.find(item=>item.type==="review"&&item.expectedPhrase);return step?.expectedPhrase?{prompt:step.teacherPrompt,example:step.expectedPhrase,acceptedAnswers:[...(step.acceptedAnswers??[]),...(step.expectedAnswers??[])]}:undefined;})(),
-      phrases:lesson.vocabulary.map(({source,target,pronunciation,pronunciationTip,nativeAudioUrl})=>({source,target,pronunciation,pronunciationTip,nativeAudioUrl}))
-    })))??[];
-    return [language,[...lessons,...expandedLanguageLessons(language)]];
-  }));
-}
 export default async function GlobalPage({searchParams}:{searchParams:Promise<{learn?:string;language?:string;role?:string;track?:string;subject?:string;stage?:string;board?:string;topic?:string;level?:string;goal?:string}>}){
   if(!globalPilotEnabled(process.env))notFound();
   const user=await globalPageUser();
@@ -54,7 +38,11 @@ export default async function GlobalPage({searchParams}:{searchParams:Promise<{l
   }
   if(learn==="human")return wrap(<>{header}<LiveTutorCentre/></>);
   if(learn==="finance")return wrap(<>{header}<FinancialLiteracyCentre liveEnabled={globalLiveEnabled(process.env)}/></>);
-  if(learn==="language")return wrap(<>{header}<GlobalLanguageCentre key={String(language??"")+":"+String(goal??"")} language={language} goal={goal&&["conversation","travel","family","business","education","heritage"].includes(goal)?goal:undefined} lessons={lessonBank()} liveEnabled={globalLiveEnabled(process.env)}/></>);
+  if(learn==="language"){
+    const {data}=await user.db.from("fountain_global_reference_audio").select("id").eq("status","ready").limit(200);
+    const readyIds=new Set<string>((data??[]).map(row=>row.id));
+    return wrap(<>{header}<GlobalLanguageCentre key={String(language??"")+":"+String(goal??"")} language={language} goal={goal&&["conversation","travel","family","business","education","heritage"].includes(goal)?goal:undefined} lessons={lessonBank(readyIds)} speechPreparationEnabled={referencePreparationEnabled(process.env)} liveEnabled={globalLiveEnabled(process.env)}/></>);
+  }
   if(learn==="finance-tutor")return wrap(<>{header}<FinanceQuestionPage key={typeof topic==="string"?topic:""} liveEnabled={globalLiveEnabled(process.env)} topic={typeof topic==="string"?topic.replace(/[\x00-\x1f]/g," ").trim().slice(0,140):undefined}/></>);
   if(learn&&["general","exam-tutor","language","homework","career-skills","finance-tutor"].includes(learn)){
     const context=(learn==="language"?parseLearningContext({kind:"language",language,level:"foundation"}):learn==="exam-tutor"?parseLearningContext({kind:"exam",track}):learn==="general"||learn==="homework"?parseLearningContext({kind:learn,subject}):null)??learningEntryContext(learn==="exam-tutor"?"exam":learn==="career-skills"?"professional":learn==="finance-tutor"?"finance":learn);

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useDeviceProgress } from "./useDeviceProgress";
 import DeviceProgressControls from "./DeviceProgressControls";
+import ReferenceAudio from "@/app/global/ReferenceAudio";
 import PronunciationLab from "@/app/global/PronunciationLab";
 import DeviceReadAloud from "./DeviceReadAloud";
 import type { LearningContext } from "./learningContext";
@@ -15,7 +16,7 @@ export type LanguageLesson = {
   title: string;
   objective: string;
   practice?: { prompt: string; example: string; acceptedAnswers?: string[] };
-  phrases: { source: string; target: string; pronunciation?: string; pronunciationTip?: string; nativeAudioUrl?: string }[];
+  phrases: { source: string; target: string; pronunciation?: string; pronunciationTip?: string; nativeAudioUrl?: string; slowAudioUrl?:string; referenceId?:string }[];
 };
 
 const pathway = [
@@ -25,7 +26,7 @@ const pathway = [
   ["Advanced conversation", "Discuss complex topics, adapt register and use idioms in context"],
 ];
 
-export default function LanguageCourse({ language, lessons, disabled, onPractice, context, liveEnabled = true, globalPilot=false }: {
+export default function LanguageCourse({ language, lessons, disabled, onPractice, context, liveEnabled = true, globalPilot=false, speechPreparationEnabled=false }: {
   language: string;
   lessons: LanguageLesson[];
   disabled: boolean;
@@ -33,6 +34,7 @@ export default function LanguageCourse({ language, lessons, disabled, onPractice
   context?: LearningContext;
   liveEnabled?: boolean;
   globalPilot?: boolean;
+  speechPreparationEnabled?:boolean;
 }) {
   const [phraseIndex,setPhraseIndex]=useState(0);
   const [index, setIndex] = useState<number | null>(lessons.length ? 0 : null);
@@ -66,10 +68,13 @@ export default function LanguageCourse({ language, lessons, disabled, onPractice
         <p>{phrase.source}</p>
         {phrase.pronunciationTip && <p className="text-slate-600">{phrase.pronunciationTip}</p>}
         {phrase.pronunciation && <p className="text-slate-600">{phrase.pronunciation}</p>}
-        {phrase.nativeAudioUrl && <audio aria-label={phrase.target} controls preload="none" src={phrase.nativeAudioUrl} className="mt-2 w-full max-w-xs" /> }
-        {!phrase.nativeAudioUrl && context && <DeviceReadAloud text={phrase.target} context={context} label="Listen to phrase" allowBrowserVoice={globalPilot} />}
+        {globalPilot&&context?<ReferenceAudio key={phrase.target} phrase={phrase.target} context={context} label="Listen to phrase" sourceUrl={phrase.nativeAudioUrl} slowUrl={phrase.slowAudioUrl} referenceId={phrase.referenceId} prepareEnabled={speechPreparationEnabled}/>:<>
+          {phrase.nativeAudioUrl && <audio aria-label={phrase.target} controls preload="none" src={phrase.nativeAudioUrl} className="mt-2 w-full max-w-xs" />}
+          {!phrase.nativeAudioUrl && context && <DeviceReadAloud text={phrase.target} context={context} label="Listen to phrase" />}
+        </>}
+
       </li>)}</ul>
-      {globalPilot&&context&&lesson.phrases[phraseIndex]&&<><label className="block text-sm font-medium">Pronunciation phrase<select className="mt-1 block w-full rounded border bg-white p-2" value={phraseIndex} onChange={e=>setPhraseIndex(Number(e.target.value))}>{lesson.phrases.map((p,i)=><option key={i} value={i}>{p.target}</option>)}</select></label><PronunciationLab key={lesson.id+":"+phraseIndex} context={context} phrase={lesson.phrases[phraseIndex].target} liveEnabled={liveEnabled}/></>}
+      {globalPilot&&context&&lesson.phrases[phraseIndex]&&<><label className="block text-sm font-medium">Pronunciation phrase<select className="mt-1 block w-full rounded border bg-white p-2" value={phraseIndex} onChange={e=>setPhraseIndex(Number(e.target.value))}>{lesson.phrases.map((p,i)=><option key={i} value={i}>{p.target}</option>)}</select></label><PronunciationLab key={lesson.id+":"+phraseIndex} context={context} phrase={lesson.phrases[phraseIndex].target} sourceUrl={lesson.phrases[phraseIndex].nativeAudioUrl} slowUrl={lesson.phrases[phraseIndex].slowAudioUrl} liveEnabled={liveEnabled}/></>}
       {(lesson.practice || lesson.phrases.length>0) && <LanguageExercise key={lesson.id} practice={lesson.practice??{prompt:"How do you say "+lesson.phrases[0].source+"?",example:lesson.phrases[0].target}} onPractise={correct =>
         history.record(lesson.id, { correct: correct?1:0, total:1 })
       } />}
