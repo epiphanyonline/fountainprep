@@ -17,7 +17,7 @@ export async function POST(request:Request){
     async(prompt,messages,input)=>{
       const settle=await reserveTrialCredit(user,input.depth==="deep"?"deep":"text");
       let delivered=false;
-      try{const answer=await queryTutorGateway(prompt,messages,{global:true,deep:input.depth==="deep"});delivered=!!answer.trim();return answer;}
+      try{const answer=await queryTutorGateway(prompt,messages,{global:true,deep:input.depth==="deep",onCost:settle.observeCost});delivered=!!answer.trim();return answer;}
       finally{await settle(delivered);}
     },
     async input=>{
@@ -30,7 +30,7 @@ export async function POST(request:Request){
     async function*(prompt,messages,signal,input){
       signal.throwIfAborted();const settle=await reserveTrialCredit(user,input.depth==="deep"?"deep":"text");
       let delivered=false;
-      try{for await(const chunk of streamTutorGateway(prompt,messages,signal,{global:true,deep:input.depth==="deep"})){if(chunk.trim())delivered=true;yield chunk;}}
+      try{for await(const chunk of streamTutorGateway(prompt,messages,signal,{global:true,deep:input.depth==="deep",onCost:settle.observeCost})){if(chunk.trim())delivered=true;yield chunk;}}
       finally{await settle(delivered);}
     });
 }

@@ -24,7 +24,7 @@ export async function POST(request:Request){
   let delivered=false;
   try{
    request.signal.throwIfAborted();
-   const feedback=await assessTutorAudio(audio,language,target,request.signal);
+   const feedback=await assessTutorAudio(audio,language,target,request.signal,settle.observeCost);
    delivered=true;
    return globalReply(200,{status:"audio_reviewed",feedback});
   }finally{await settle(delivered);}

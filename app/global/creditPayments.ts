@@ -30,7 +30,7 @@ async function settleCreditPayment(db:SupabaseClient,gateway:StripeReader,sessio
  const verified=verifiedCreditPayment(session,mode,expectedUser);
  if(!verified)return "invalid";
  // A historical Checkout event or return URL may still say paid after a reversal.
- const intent=await gateway.paymentIntents.retrieve(verified.p_intent,{expand:["latest_charge"]});
+ const intent=await gateway.paymentIntents.retrieve(verified.p_intent,{expand:["latest_charge.balance_transaction"]});
  const metadata=creditIntentMetadata(intent,mode);
  if(!metadata||metadata.p_id!==verified.p_id||metadata.p_user_id!==verified.p_user_id||
    metadata.p_intent!==verified.p_intent||metadata.p_amount!==verified.p_amount)return "invalid";
@@ -44,6 +44,13 @@ async function settleCreditPayment(db:SupabaseClient,gateway:StripeReader,sessio
    charge.amount_captured!==verified.p_amount||charge.currency!==verified.p_currency)return "invalid";
  const {data,error}=await db.rpc("fountain_global_fulfil_credit_order",verified);
  if(error)throw new Error("Credit payment reconciliation failed");
+ if(data===true){
+   const balance=charge.balance_transaction;
+   if(balance&&typeof balance!=="string"&&balance.currency==="gbp"&&Number.isSafeInteger(balance.fee)&&balance.fee>=0){
+     // Finance telemetry must not invalidate an already committed fulfilment.
+     try{await db.from("fountain_global_credit_orders").update({stripe_fee_pence:balance.fee}).eq("id",verified.p_id).eq("environment",mode).eq("stripe_intent_id",verified.p_intent);}catch{/* dashboard shows a fee estimate until reconciled */}
+   }
+ }
  return data===true?"paid":"invalid";
 }
 export async function fulfilCreditPayment(db:SupabaseClient,gateway:StripeReader,session:Stripe.Checkout.Session,mode:CreditEnvironment,expectedUser?:string){
