@@ -20,6 +20,6 @@ describe("commercial release gates",()=>{
  });
  it("keeps the six clean learning links and existing tutor path",()=>{
   const html=renderToStaticMarkup(<GlobalHome mode="test" root/>);
-  expect(html).toContain("Start with 10 free credits");expect(html).toContain("test credits only");expect(html).toContain("/global?learn=human");expect(html).toContain("/global?learn=credits");
+  expect(html).toContain("Start with 10 free credits");expect(html).toContain('style="color:#4c1d95"');expect(html).toContain("test credits only");expect(html).toContain("/global?learn=human");expect(html).toContain("/global?learn=credits");
  });
 });
