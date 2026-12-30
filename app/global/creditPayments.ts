@@ -12,21 +12,51 @@ export function verifiedCreditPayment(session:Stripe.Checkout.Session,mode:Credi
    typeof session.payment_intent!=="string"||!session.payment_intent.startsWith("pi_")||!session.id.startsWith(mode==="live"?"cs_live_":"cs_test_"))return null;
  return {p_id:m.order_id,p_environment:mode,p_user_id:m.user_id,p_session:session.id,p_intent:session.payment_intent,p_amount:pack.amount,p_currency:"gbp"};
 }
-export async function fulfilCreditPayment(db:SupabaseClient,session:Stripe.Checkout.Session,mode:CreditEnvironment,expectedUser?:string){
+type StripeReader=Pick<Stripe,"paymentIntents"|"charges">;
+function creditIntentMetadata(intent:Stripe.PaymentIntent,mode:CreditEnvironment){
+ const m=intent.metadata,pack=creditPack(m?.pack);
+ if(m?.payment_type!==PAYMENT_TYPE||m.environment!==mode||intent.livemode!==(mode==="live")||
+   !validUuid(m.user_id)||!validUuid(m.order_id)||!pack||intent.amount!==pack.amount||intent.currency!=="gbp")return null;
+ return {p_id:m.order_id,p_user_id:m.user_id,p_environment:mode,p_intent:intent.id,p_amount:pack.amount,p_currency:"gbp"};
+}
+async function reviewCreditIntent(db:SupabaseClient,intent:Stripe.PaymentIntent,mode:CreditEnvironment){
+ const metadata=creditIntentMetadata(intent,mode);
+ if(!metadata)return false;
+ const {data,error}=await db.rpc("fountain_global_review_credit_intent",metadata);
+ if(error||data!==true)throw new Error("Credit refund/dispute requires reconciliation");
+ return true;
+}
+async function settleCreditPayment(db:SupabaseClient,gateway:StripeReader,session:Stripe.Checkout.Session,mode:CreditEnvironment,expectedUser?:string):Promise<"paid"|"review"|"invalid">{
  const verified=verifiedCreditPayment(session,mode,expectedUser);
- if(!verified)return false;
+ if(!verified)return "invalid";
+ // A historical Checkout event or return URL may still say paid after a reversal.
+ const intent=await gateway.paymentIntents.retrieve(verified.p_intent,{expand:["latest_charge"]});
+ const metadata=creditIntentMetadata(intent,mode);
+ if(!metadata||metadata.p_id!==verified.p_id||metadata.p_user_id!==verified.p_user_id||
+   metadata.p_intent!==verified.p_intent||metadata.p_amount!==verified.p_amount)return "invalid";
+ const charge=intent.latest_charge;
+ if(!charge||typeof charge==="string"||charge.livemode!==intent.livemode)return "invalid";
+ if(charge.disputed||charge.refunded||charge.amount_refunded>0){
+   await reviewCreditIntent(db,intent,mode);
+   return "review";
+ }
+ if(intent.status!=="succeeded"||intent.amount_received!==verified.p_amount||!charge.paid||!charge.captured||
+   charge.amount_captured!==verified.p_amount||charge.currency!==verified.p_currency)return "invalid";
  const {data,error}=await db.rpc("fountain_global_fulfil_credit_order",verified);
  if(error)throw new Error("Credit payment reconciliation failed");
- return data===true;
+ return data===true?"paid":"invalid";
 }
-export async function creditWebhook(db:SupabaseClient,event:Stripe.Event){
+export async function fulfilCreditPayment(db:SupabaseClient,gateway:StripeReader,session:Stripe.Checkout.Session,mode:CreditEnvironment,expectedUser?:string){
+ return await settleCreditPayment(db,gateway,session,mode,expectedUser)==="paid";
+}
+export async function creditWebhook(db:SupabaseClient,gateway:StripeReader,event:Stripe.Event){
  // Only credit checkout sessions are intercepted; all bookings and academy events retain the original switch.
  const mode:CreditEnvironment=event.livemode?"live":"test";
  if(["checkout.session.completed","checkout.session.async_payment_succeeded","checkout.session.expired","checkout.session.async_payment_failed"].includes(event.type)){
    const session=event.data.object as Stripe.Checkout.Session;
    if(session.metadata?.payment_type!==PAYMENT_TYPE)return false;
    if(event.type==="checkout.session.completed"||event.type==="checkout.session.async_payment_succeeded"){
-     if(session.payment_status==="paid"&&!await fulfilCreditPayment(db,session,mode))throw new Error("Credit checkout requires reconciliation");
+     if(session.payment_status==="paid"&&await settleCreditPayment(db,gateway,session,mode)==="invalid")throw new Error("Credit checkout requires reconciliation");
    }else{
      const m=session.metadata;
      if(validUuid(m.order_id)&&validUuid(m.user_id)&&m.environment===mode&&session.livemode===event.livemode){
@@ -38,12 +68,17 @@ export async function creditWebhook(db:SupabaseClient,event:Stripe.Event){
  }
  if(event.type==="charge.refunded"||event.type==="charge.dispute.created"){
    const obj=event.data.object as Stripe.Charge|Stripe.Dispute;
-   const intent=typeof obj.payment_intent==="string"?obj.payment_intent:obj.payment_intent?.id;
-   if(intent){
-     // Existing gateway only processes these events for credit orders if the payment intent matches.
-     const {error}=await db.rpc("fountain_global_review_credit_order",{p_intent:intent,p_environment:mode});
-     if(error)throw new Error("Credit refund/dispute review failed");
-   }
+   // Disputes do not inherit the payment metadata; retrieve their underlying
+   // Charge. Non-credit charges never invoke the credit wallet database.
+   const charge=event.type==="charge.refunded"?obj as Stripe.Charge:
+     await gateway.charges.retrieve(typeof (obj as Stripe.Dispute).charge==="string"?
+       (obj as Stripe.Dispute).charge as string:((obj as Stripe.Dispute).charge as Stripe.Charge).id);
+   if(charge.metadata?.payment_type!==PAYMENT_TYPE)return false;
+   const intentId=typeof charge.payment_intent==="string"?charge.payment_intent:charge.payment_intent?.id;
+   if(!intentId)throw new Error("Credit reversal missing payment intent");
+   const intent=await gateway.paymentIntents.retrieve(intentId);
+   if(intent.id!==intentId||!await reviewCreditIntent(db,intent,mode))throw new Error("Credit reversal metadata mismatch");
+   return true;
  }
  return false;
 }

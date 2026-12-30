@@ -18,7 +18,7 @@ export async function POST(request:Request){
    if(order.status==="review")return globalReply(409,{error:"payment_review"});
    const session=await stripe.checkout.sessions.retrieve(id);
    if(session.payment_status!=="paid")return globalReply(409,{error:"payment_pending"});
-   if(!await fulfilCreditPayment(user.db,session,mode,user.id))return globalReply(409,{error:"payment_review"});
+   if(!await fulfilCreditPayment(user.db,stripe,session,mode,user.id))return globalReply(409,{error:"payment_review"});
    return globalReply(200,{status:"paid"});
  }catch{return globalReply(503,{error:"confirmation_unavailable"});}
 }

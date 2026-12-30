@@ -102,7 +102,7 @@ export async function POST(req: Request) {
   }
 
   try {
-    if(await creditWebhook(supabaseAdmin,event))return NextResponse.json({received:true});
+    if(await creditWebhook(supabaseAdmin,stripe,event))return NextResponse.json({received:true});
     switch (event.type) {
             case "checkout.session.completed": {
         const session =
