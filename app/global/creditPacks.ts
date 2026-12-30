@@ -1,7 +1,7 @@
 export const CREDIT_PACKS=[
- {id:"starter",credits:20,amount:299,label:"20 credits"},
- {id:"plus",credits:60,amount:699,label:"60 credits"},
- {id:"max",credits:150,amount:1499,label:"150 credits"},
+ {id:"starter",credits:40,amount:299,label:"40 credits"},
+ {id:"plus",credits:120,amount:699,label:"120 credits"},
+ {id:"max",credits:300,amount:1499,label:"300 credits"},
 ] as const;
 export type CreditPackId=typeof CREDIT_PACKS[number]["id"];
 export function creditPack(id:unknown){return CREDIT_PACKS.find(p=>p.id===id);}

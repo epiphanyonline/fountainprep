@@ -1,6 +1,6 @@
 # Fountain Prep Global credit release
 Approved: 10 one-time starter credits; standard text 1, extended text/audio 2.
-GBP packs: 20 £2.99, 60 £6.99, 150 £14.99. No subscription or automatic top-up.
+GBP packs: 40 £2.99, 120 £6.99, 300 £14.99. No subscription or automatic top-up.
 Live tutoring and premium academy entitlements remain separate.
 
 ## Test deployment

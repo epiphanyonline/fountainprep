@@ -1,4 +1,4 @@
-export const CREDIT_TERMS_VERSION="2026-12-credit-purchase-v1";
+export const CREDIT_TERMS_VERSION="2026-12-credit-purchase-v2";
 export function acceptedCreditTerms(value:unknown):boolean{
  if(!value||typeof value!=="object")return false;
  const input=value as Record<string,unknown>;

@@ -1,7 +1,7 @@
 import {describe,it,expect,vi} from "vitest";
 import type Stripe from "stripe";
 import {verifiedCreditPayment,fulfilCreditPayment,creditWebhook} from "./creditPayments";
-import {PAYMENT_TYPE} from "./creditPacks";
+import {CREDIT_PACKS,PAYMENT_TYPE} from "./creditPacks";
 const user="11111111-1111-4111-8111-111111111111",order="22222222-2222-4222-8222-222222222222";
 const session={id:"cs_test_example",mode:"payment",status:"complete",payment_status:"paid",livemode:false,amount_total:299,currency:"gbp",payment_intent:"pi_example",client_reference_id:user,metadata:{payment_type:PAYMENT_TYPE,environment:"test",pack:"starter",user_id:user,order_id:order}} as unknown as Stripe.Checkout.Session;
 const charge={id:"ch_example",livemode:false,metadata:session.metadata,payment_intent:"pi_example",disputed:false,refunded:false,amount_refunded:0,captured:true,paid:true,amount_captured:299,currency:"gbp"};
@@ -11,6 +11,7 @@ function gateway(changes:Record<string,unknown>={}){
 }
 function event(type:string,object:unknown){return {type,livemode:false,data:{object}} as Stripe.Event;}
 describe("AI credit payment isolation",()=>{
+ it("offers twice the original credits without changing the GBP prices",()=>expect(CREDIT_PACKS.map(p=>[p.credits,p.amount])).toEqual([[40,299],[120,699],[300,1499]]));
  it("accepts exact Stripe-confirmed test payment",()=>expect(verifiedCreditPayment(session,"test",user)).toEqual({p_id:order,p_environment:"test",p_user_id:user,p_session:session.id,p_intent:"pi_example",p_amount:299,p_currency:"gbp"}));
  it("rejects live/test mismatch, unpaid, tampered total, currency, ownership, and unrelated bookings",()=>{
   expect(verifiedCreditPayment(session,"live")).toBeNull();

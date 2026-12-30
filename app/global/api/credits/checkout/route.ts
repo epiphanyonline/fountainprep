@@ -24,8 +24,8 @@ export async function POST(request:Request){
    if(walletError||!wallet||wallet.review_required)return globalReply(409,{error:"wallet_review"});
    const {error:insertError}=await user.db.from("fountain_global_credit_orders").upsert({id,user_id:user.id,environment:mode,pack:pack.id,credits:pack.credits,amount_pence:pack.amount,purchase_terms_version:CREDIT_TERMS_VERSION,purchase_terms_accepted_at:new Date().toISOString()},{onConflict:"id",ignoreDuplicates:true});
    if(insertError)return globalReply(503,{error:"checkout_unavailable"});
-   const {data:order,error}=await user.db.from("fountain_global_credit_orders").select("id,pack,status,stripe_session_id,created_at,purchase_terms_version").eq("id",id).eq("environment",mode).eq("user_id",user.id).single();
-   if(error||!order||order.pack!==pack.id||order.purchase_terms_version!==CREDIT_TERMS_VERSION||order.status!=="pending")return globalReply(409,{error:"checkout_not_pending"});
+   const {data:order,error}=await user.db.from("fountain_global_credit_orders").select("id,pack,credits,amount_pence,status,stripe_session_id,created_at,purchase_terms_version").eq("id",id).eq("environment",mode).eq("user_id",user.id).single();
+   if(error||!order||order.pack!==pack.id||order.credits!==pack.credits||order.amount_pence!==pack.amount||order.purchase_terms_version!==CREDIT_TERMS_VERSION||order.status!=="pending")return globalReply(409,{error:"checkout_not_pending"});
    if(order.stripe_session_id){
      const previous=await stripe.checkout.sessions.retrieve(order.stripe_session_id);
      if(previous.status==="open"&&previous.payment_status==="unpaid"&&previous.url&&previous.livemode===(mode==="live")&&previous.metadata?.order_id===id&&previous.metadata?.user_id===user.id)return globalReply(200,{url:previous.url});

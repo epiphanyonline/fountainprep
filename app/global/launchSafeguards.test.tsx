@@ -46,10 +46,10 @@ describe("release protection",()=>{
  });
  it("renders accessible opt-in controls and cancellation information without pre-checking",()=>{
   const access=renderToStaticMarkup(<LearningAccess preview/>);
-  expect(access).toContain("aged 18 or over");expect(access).toContain("Administrator preview");
+  expect(access).toContain("aged 18 or over");expect(access).toContain("Children must not chat with the AI");expect(access).toContain("Administrator preview");
   expect(access).not.toContain('checked=""');
   expect(access).toContain("disabled");
   const purchase=renderToStaticMarkup(<CreditPurchaseInformation preview accepted={false} onChange={()=>{}}/>);
-  expect(purchase).toContain("pending launch approval");expect(purchase).toContain("14 days");expect(purchase).not.toContain('checked=""');
+  expect(purchase).toContain("no real payment");expect(purchase).toContain("14 days");expect(purchase).not.toContain('checked=""');
  });
 });

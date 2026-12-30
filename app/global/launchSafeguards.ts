@@ -1,5 +1,5 @@
 import type {SupabaseClient} from "@supabase/supabase-js";
-export const GLOBAL_ACK_VERSION="2026-12-learning-access-v1";
+export const GLOBAL_ACK_VERSION="2026-12-learning-access-v2";
 type Mode="test"|"live";
 type User={id:string;db:SupabaseClient};
 export type Capacity={dailyRequests:number;used:number;personalRemaining:number;sharedDailyRemaining:number;sharedMonthlyRemaining:number;starterPoolRemaining:number};
