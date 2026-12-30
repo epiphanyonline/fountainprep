@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import AnimatedAvatar from "@/app/global/AnimatedAvatar";
 import {useGlobalProgress} from "@/app/global/ProgressProvider";
+import {CreditGateNotice,useCreditGate} from "@/app/global/CreditAccessProvider";
 import Link from "next/link";
 import {supabase} from "@/app/lib/supabase";
 import {GLOBAL_CHAT_LIMITS} from "./conversationBoundary";
@@ -68,6 +69,7 @@ export default function UnifiedTutorWorkspace({ globalPilot = false, liveEnabled
   const [context, setContext] = useState<LearningContext>(initialContext ?? learningEntryContext("exam"));
   const [mode, setMode] = useState<LearningMode>(initialContext?.kind === "language" ? "practise" : "teach");
   const [depth,setDepth]=useState<"standard"|"deep">("standard");
+  const creditCost=depth==="deep"?2:1,credit=useCreditGate(creditCost);
   const [languageLevel,setLanguageLevel]=useState<"foundation"|"everyday"|"intermediate"|"advanced">("foundation");
   const [draft, setDraft] = useState(initialTopic??"");
   const [voiceTurn, setVoiceTurn] = useState(false);
@@ -190,7 +192,7 @@ export default function UnifiedTutorWorkspace({ globalPilot = false, liveEnabled
   }
   async function submit(text = draft) {
     if(dictating)return;
-    if (busy || pending.current || !text.trim() || localMemoryEnabled) return;
+    if (busy || pending.current || !text.trim() || localMemoryEnabled || (globalPilot&&credit.blocked)) return;
     const controller = new AbortController();
     const version = generation.current;
     pending.current = controller;
@@ -258,6 +260,7 @@ export default function UnifiedTutorWorkspace({ globalPilot = false, liveEnabled
           : "Unable to complete the reply. Your question has been retained.");
       }
     } finally {
+      if(globalPilot)await credit.refresh();
       if (pending.current === controller) {
         pending.current = null;
         setBusy(false);
@@ -375,7 +378,7 @@ export default function UnifiedTutorWorkspace({ globalPilot = false, liveEnabled
           {globalPilot && liveEnabled && !history.length && !liveTurn && <div className="mt-4 rounded-xl border border-violet-200 bg-violet-50 p-4">
             <h2 className="font-semibold">{context.kind==="language"?"Start a live conversation with the AI tutor":"Start learning with the AI tutor"}</h2>
             <p className="mt-1 text-sm text-slate-600">{context.kind==="language"?"Have a short exchange, receive corrections and practise the next question.":"Ask something you want to understand or let the AI tutor guide your first exercise."}</p>
-            <div className="mt-3 flex flex-wrap gap-3"><button type="button" disabled={busy} onClick={()=>void submit(context.kind==="language"?(draft.trim()||"Start a "+languageLevel+" conversation in "+label(context)+". Greet me in the target language and ask one short question; wait for my answer."):(draft.trim()||starter(context)))} className="rounded-xl bg-violet-700 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">{context.kind==="language"?"Start conversation":"Start a guided lesson"}</button><button type="button" onClick={()=>document.getElementById("unified-message")?.focus()} className="rounded-xl border border-violet-300 px-4 py-3 text-sm font-semibold text-violet-800">Type my own question</button></div>
+            <div className="mt-3 flex flex-wrap gap-3"><button type="button" disabled={busy||credit.blocked} onClick={()=>void submit(context.kind==="language"?(draft.trim()||"Start a "+languageLevel+" conversation in "+label(context)+". Greet me in the target language and ask one short question; wait for my answer."):(draft.trim()||starter(context)))} className="rounded-xl bg-violet-700 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">{context.kind==="language"?"Start conversation":"Start a guided lesson"}</button><button type="button" onClick={()=>document.getElementById("unified-message")?.focus()} className="rounded-xl border border-violet-300 px-4 py-3 text-sm font-semibold text-violet-800">Type my own question</button></div>
           </div>}
           {globalPilot&&context.kind==="language"&&liveEnabled&&<LanguageConversationStudio language={label(context)} level={languageLevel} setLevel={setLanguageLevel} disabled={busy} onSelect={prompt=>{setMode("practise");setDraft(prompt);setError("");setNotice("");document.getElementById("unified-message")?.focus();}}/>}
           {context.kind === "language" && <details className="mt-4" open={globalPilot&&!liveEnabled}>
@@ -422,20 +425,21 @@ export default function UnifiedTutorWorkspace({ globalPilot = false, liveEnabled
             <button type="button" disabled={busy} onClick={() => {setLiveTurn(null);setCopied(null);setHistory([]);setDraft("");setError("");setNotice("");}} className="text-sm font-semibold text-violet-700">Start a new conversation</button>
           </div>}
           {globalPilot&&!liveEnabled?<div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"><strong>Live AI is not active in this pilot.</strong> Use the guided lessons and marked practice above; real conversations and pronunciation feedback require separate activation.</div>:<form className="mt-5" onSubmit={event => {event.preventDefault(); void submit();}}>
+            {globalPilot&&liveEnabled&&<CreditGateNotice cost={creditCost}/>}
             <label htmlFor="unified-message" className="sr-only">Your learning request</label>
             {globalPilot&&context.kind!=="language"&&<label className="mb-2 block text-xs font-semibold text-slate-700">Response detail<select value={depth} disabled={busy} onChange={e=>setDepth(e.target.value as "standard"|"deep")} className="ml-2 rounded border px-2 py-1 font-normal"><option value="standard">Standard · 1 credit</option><option value="deep">Detailed explanation · 2 credits</option></select></label>}
             <textarea id="unified-message" value={draft} disabled={busy} onChange={event => {setDraft(event.target.value); setNotice(""); setError("");}} maxLength={globalPilot?GLOBAL_CHAT_LIMITS.learnerChars:700} required
               placeholder="Type or speak your question…" className="min-h-28 w-full resize-y rounded-xl border border-slate-300 p-4 text-sm focus:border-violet-600 focus:outline-none focus:ring-1 focus:ring-violet-600"/>
-            {globalPilot&&liveEnabled&&<VoiceDictation locale={voicePlan(context)?.locale??"en-GB"} disabled={busy} onListeningChange={setDictating} onTranscript={text=>setDraft(prev=>(prev+" "+text).trim().slice(0,GLOBAL_CHAT_LIMITS.learnerChars))}/>}
+            {globalPilot&&liveEnabled&&<VoiceDictation locale={voicePlan(context)?.locale??"en-GB"} disabled={busy||credit.blocked} onListeningChange={setDictating} onTranscript={text=>setDraft(prev=>(prev+" "+text).trim().slice(0,GLOBAL_CHAT_LIMITS.learnerChars))}/>}
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
               <button type="button" disabled={busy} onClick={() => {setDraft(starter(context));setNotice("");setError("");}} className="text-sm font-semibold text-violet-700 hover:underline">Try a sample request</button>
               {liveEnabled && busy && liveTurn && <button type="button" onClick={() => pending.current?.abort()} className="rounded-xl border border-violet-700 px-5 py-3 text-sm font-bold text-violet-700">Stop generation</button>}
-              <button type="submit" disabled={busy || dictating || !draft.trim() || localMemoryEnabled} className="rounded-xl bg-violet-700 px-5 py-3 text-sm font-bold text-white disabled:opacity-40">{busy ? "Working…" : localMemoryEnabled ? "AI chat disabled" : liveEnabled ? "Send" : "Validate request"}</button>
+              <button type="submit" disabled={busy || dictating || !draft.trim() || localMemoryEnabled || (globalPilot&&credit.blocked)} className="rounded-xl bg-violet-700 px-5 py-3 text-sm font-bold text-white disabled:opacity-40">{busy ? "Working…" : localMemoryEnabled ? "AI chat disabled" : liveEnabled ? "Send" : "Validate request"}</button>
             </div>
           </form>}
           {context.kind === "language" && (canSendVoice ? <details key={contextKey(context)} className="mt-3 rounded-xl border border-violet-200 p-3" onToggle={event => setVoiceOpen(event.currentTarget.open)}>
             <summary className="cursor-pointer text-sm font-semibold text-violet-800">Use microphone</summary>
-            {voiceOpen && <VoiceRecordingPreview context={context} voiceEnabled key={sessionVersion + ":" + contextKey(context)} disabled={busy} onSend={sendVoice} />}
+            {voiceOpen && <VoiceRecordingPreview context={context} voiceEnabled key={sessionVersion + ":" + contextKey(context)} disabled={busy||(globalPilot&&credit.blocked)} onSend={sendVoice} />}
           </details> : <p className="mt-3 text-sm text-slate-600">Use the microphone on your keyboard to dictate if your device supports it, then check the text before sending. Use Listen on a reply to hear a matching device or browser voice. Fountain Prep does not assess pronunciation from text.</p>)}
           <p className="mt-4 text-xs leading-5 text-slate-500">{localMemoryEnabled ? "Local memory pilot. Sign in to load saved assessments. AI chat and voice are disabled." : liveEnabled ? "Restricted AI preview. Replies may be inaccurate. Chat text is sent to the AI provider to generate replies and is not saved by this pilot. Practice history can be saved on this device. Audio review is available in the language pronunciation lab." : "Validation-only preview. No AI replies, voice generation or saved learner history."} Use fictional examples only; do not enter personal details.</p>
           {notice && <p role="status" className="mt-3 rounded-xl bg-violet-50 p-3 text-sm text-violet-900">{notice}</p>}

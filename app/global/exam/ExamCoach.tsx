@@ -10,6 +10,7 @@ import {contextKey,type LearningMode,type LearningContext} from "@/features/ai-t
 import {readUnifiedReply,UNIFIED_STREAM_TYPE} from "@/features/ai-tutor/unifiedReplyStream";
 import {examName,isIelts,subjectName,type ExamId,type ExamSubject} from "./catalogue";
 import {useGlobalProgress} from "../ProgressProvider";
+import {CreditGateNotice,useCreditGate} from "../CreditAccessProvider";
 type Props={exam:ExamId;subject:ExamSubject;topics:readonly string[];initialQuestion?:string;liveEnabled:boolean;onExit:()=>void};
 type Turn=TutorChatMessage&{id:string};
 function makeMessages(history:Turn[],message:Turn){
@@ -18,22 +19,19 @@ function makeMessages(history:Turn[],message:Turn){
  return messages;
 }
 export default function ExamCoach({exam,subject,topics,initialQuestion="",liveEnabled,onExit}:Props){
- const [history,setHistory]=useState<Turn[]>([]),[draft,setDraft]=useState(initialQuestion),[busy,setBusy]=useState(false),[partial,setPartial]=useState(""),[error,setError]=useState(""),[credits,setCredits]=useState<number|null>(null),[requests,setRequests]=useState<number|null>(null),[selectedTopic,setSelectedTopic]=useState(topics[0]??"");
+ const [history,setHistory]=useState<Turn[]>([]),[draft,setDraft]=useState(initialQuestion),[busy,setBusy]=useState(false),[partial,setPartial]=useState(""),[error,setError]=useState(""),[selectedTopic,setSelectedTopic]=useState(topics[0]??"");
  const [listening,setListening]=useState(false);
  const [depth,setDepth]=useState<"standard"|"deep">("standard");
+ const cost=depth==="deep"?2:1,credit=useCreditGate(cost);
  const scrollRef=useRef<HTMLDivElement>(null);
  useEffect(()=>{if(scrollRef.current)scrollRef.current.scrollTop=scrollRef.current.scrollHeight;},[history,partial,busy]);
  const modeRef=useRef<LearningMode>("teach");
  const ctrl=useRef<AbortController|null>(null),mounted=useRef(true);
  const cloud=useGlobalProgress();
  const context:LearningContext={kind:"general",subject:isIelts(exam)?"english":subject as Exclude<ExamSubject,"reading"|"listening"|"writing"|"speaking">};
- async function refresh(){
-  try{const token=(await supabase.auth.getSession()).data.session?.access_token;if(!token)return;const r=await fetch("/global/api/usage",{cache:"no-store",headers:{Authorization:"Bearer "+token}});if(!r.ok)return;const data=await r.json();if(mounted.current&&Number.isInteger(data.trialCredits?.remaining)&&Number.isInteger(data.remaining)){setCredits(data.trialCredits.remaining);setRequests(data.remaining);}}
-  catch{/* A missing balance is not a payment success. Server enforces allowances. */}
- }
- useEffect(()=>{mounted.current=true;if(liveEnabled)void refresh();return()=>{mounted.current=false;ctrl.current?.abort();};},[liveEnabled]);
+ useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;ctrl.current?.abort();};},[]);
  async function send(text:string,mode:LearningMode=modeRef.current){
-  const value=text.trim();if(!value||value.length>GLOBAL_CHAT_LIMITS.learnerChars||ctrl.current||listening||!liveEnabled)return;
+  const value=text.trim();if(!value||value.length>GLOBAL_CHAT_LIMITS.learnerChars||ctrl.current||listening||!liveEnabled||credit.blocked)return;
   modeRef.current=mode;
   const message:Turn={id:crypto.randomUUID(),role:"user",content:value};
   const c=new AbortController();ctrl.current=c;setBusy(true);setError("");setPartial("");setDraft("");setHistory(h=>[...h,message]);
@@ -54,14 +52,13 @@ export default function ExamCoach({exam,subject,topics,initialQuestion="",liveEn
    }else{
     setHistory(h=>h.filter(v=>v.id!==message.id));setDraft(value);setError(c.signal.aborted?"Stopped.":e instanceof Error&&e.message.startsWith("You have reached")?e.message:e instanceof Error&&e.message==="quota_unavailable"?"Your credit balance or fair-use limit has been reached.":e instanceof Error&&e.message==="model_unavailable"?"The AI tutor could not respond right now.":"The AI tutor could not complete the request. You can retry.");
    }
-  }finally{if(ctrl.current===c){ctrl.current=null;if(mounted.current){setBusy(false);setPartial("");void refresh();}}}
+  }finally{await credit.refresh();if(ctrl.current===c){ctrl.current=null;if(mounted.current){setBusy(false);setPartial("");}}}
  }
- const cost=depth==="deep"?2:1;
- const canSend=liveEnabled&&!busy&&!listening&&(credits===null||credits>=cost)&&(requests===null||requests>0);
+ const canSend=liveEnabled&&!busy&&!listening&&!credit.blocked;
  return <section className="overflow-hidden rounded-2xl border border-violet-200 bg-white shadow-sm">
   <div className="border-b border-violet-100 bg-violet-50 p-4 sm:p-5">
    <div className="flex items-center justify-between gap-3"><div className="flex items-center gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-violet-700 font-bold text-white">AI</span><div><h2 className="text-lg font-bold">AI exam tutor</h2><p className="text-xs font-medium text-violet-800">{examName(exam)} · {subjectName(subject,exam)}</p></div></div><button onClick={onExit} className="rounded-lg px-2 py-2 text-sm font-semibold text-violet-800">Back</button></div>
-   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700"><span>{credits===null?"Credit balance loading — server limits apply":credits+" credits available"}</span><button onClick={()=>void refresh()} aria-label="Refresh AI credit balance" className="flex items-center gap-1 font-medium text-violet-800"><RefreshCw size={13}/> Refresh</button></div>
+   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700"><span>{credit.state?.status==="ready"?credit.state.credit.remaining+" credits available":"Credit balance unavailable"}</span><button onClick={()=>void credit.refresh()} aria-label="Refresh AI credit balance" className="flex items-center gap-1 font-medium text-violet-800"><RefreshCw size={13}/> Refresh</button></div>
   </div>
   <div ref={scrollRef} className="max-h-[58vh] min-h-40 overflow-y-auto p-4 sm:p-5" aria-label="Exam tutor conversation" aria-live="polite">
    {!history.length&&<div className="space-y-3"><p className="text-sm leading-relaxed text-slate-700">Welcome! I can help you prepare. What would you like to practise in {subjectName(subject,exam)}?</p>
@@ -77,10 +74,11 @@ export default function ExamCoach({exam,subject,topics,initialQuestion="",liveEn
   </div>
   <div className="border-t border-slate-100 bg-white p-3 sm:p-4">
    {!liveEnabled&&<p className="mb-2 text-sm text-amber-900">Live AI is unavailable. Your independent study and exam practice still work.</p>}
+   {liveEnabled&&<CreditGateNotice cost={cost}/>}
    {error&&<p role="alert" className="mb-2 rounded-lg bg-amber-50 p-2 text-sm text-amber-900">{error}</p>}
    <form onSubmit={e=>{e.preventDefault();void send(draft);}}>
     <label className="sr-only" htmlFor="exam-question">Your exam question</label><textarea id="exam-question" value={draft} onChange={e=>setDraft(e.target.value)} disabled={busy||!liveEnabled} maxLength={GLOBAL_CHAT_LIMITS.learnerChars} placeholder="Type or speak your exam question…" rows={3} className="block w-full resize-y rounded-xl border border-slate-200 p-3 text-base focus:border-violet-500 focus:outline-none"/>
-    {liveEnabled&&<VoiceDictation disabled={busy} onListeningChange={setListening} onTranscript={text=>setDraft(prev=>(prev+" "+text).trim().slice(0,GLOBAL_CHAT_LIMITS.learnerChars))}/>}
+    {liveEnabled&&<VoiceDictation disabled={busy||credit.blocked} onListeningChange={setListening} onTranscript={text=>setDraft(prev=>(prev+" "+text).trim().slice(0,GLOBAL_CHAT_LIMITS.learnerChars))}/>}
     <div className="mt-2 flex flex-wrap items-center justify-between gap-2"><label className="flex items-center gap-2 text-xs font-medium text-slate-700"><input type="checkbox" checked={depth==="deep"} onChange={e=>setDepth(e.target.checked?"deep":"standard")} disabled={busy}/> Detailed answer · 2 credits</label>
     {busy?<button type="button" onClick={()=>ctrl.current?.abort()} className="flex items-center gap-2 rounded-xl border px-3 py-2 text-sm"> <Square size={14}/>Stop</button>:<button disabled={!canSend||!draft.trim()} className="flex items-center gap-2 rounded-xl bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-40">Send · {cost} {cost===1?"credit":"credits"}<ArrowUp size={18}/></button>}</div>
    </form>

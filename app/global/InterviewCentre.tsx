@@ -6,6 +6,7 @@ import AnimatedAvatar from "./AnimatedAvatar";
 import {useGlobalProgress} from "./ProgressProvider";
 import {interviewTopic,parseInterviewFeedback,parseInterviewOpening,interviewHistory,interviewReport} from "./interviewFeedback";
 import {requestPrivateChat} from "./privateChatClient";
+import {CreditGateNotice,useCreditGate} from "./CreditAccessProvider";
 import PrivateTopicChat,{downloadPracticeNotes} from "./PrivateTopicChat";
 import VoiceDictation from "./VoiceDictation";
 import DeviceReadAloud from "@/features/ai-tutor/DeviceReadAloud";
@@ -22,6 +23,7 @@ const secondary="inline-flex items-center gap-2 rounded-lg border border-slate-2
 
 export default function InterviewCentre({liveEnabled=false}:{liveEnabled?:boolean}){
  const cloud=useGlobalProgress();
+ const credit=useCreditGate(1);
  const [tab,setTab]=useState<"mock"|"coach">("mock"),[coachOpened,setCoachOpened]=useState(false),[role,setRole]=useState(0),[mode,setMode]=useState("mixed"),[level,setLevel]=useState("foundation"),[length,setLength]=useState(5),[jobFocus,setJobFocus]=useState(""),[custom,setCustom]=useState("");
  const [ai,setAI]=useState(liveEnabled),[autoSpeak,setAutoSpeak]=useState(true),[started,setStarted]=useState(false),[session,setSession]=useState<string[]>([]),[index,setIndex]=useState(0);
  const [answers,setAnswers]=useState<string[]>([]),[reviews,setReviews]=useState<Record<number,string>>({}),[generated,setGenerated]=useState<Record<number,boolean>>({}),[checks,setChecks]=useState<Record<string,boolean>>({}),[history,setHistory]=useState<TutorChatMessage[]>([]);
@@ -51,7 +53,7 @@ export default function InterviewCentre({liveEnabled=false}:{liveEnabled?:boolea
  function switchTab(next:"mock"|"coach"){if(busy||listening)return;stopVoice();stopCamera();if(next==="coach")setCoachOpened(true);setTab(next);}
  function shuffle<T>(items:readonly T[]){const copy=[...items];for(let i=copy.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[copy[i],copy[j]]=[copy[j],copy[i]];}return copy;}
  async function start(){
-  if(request.current||busy)return;if(role===customCareerId&&!jobFocus.trim()){setError("Enter your target job title to personalise the interview.");return;}setError("");setIndex(0);setAnswers([]);setReviews({});setChecks({});setHistory([]);setGenerated({});
+  if(request.current||busy||(ai&&liveEnabled&&!custom.trim()&&credit.blocked))return;if(role===customCareerId&&!jobFocus.trim()){setError("Enter your target job title to personalise the interview.");return;}setError("");setIndex(0);setAnswers([]);setReviews({});setChecks({});setHistory([]);setGenerated({});
   const fresh=pool.filter(([q])=>!prior.current.includes(q)),old=pool.filter(([q])=>prior.current.includes(q));
   const selected=[...shuffle(fresh),...shuffle(old)].slice(0,Math.min(pool.length,length)).map(([q])=>q);
   if(custom.trim())selected[0]=custom.trim();
@@ -64,14 +66,14 @@ export default function InterviewCentre({liveEnabled=false}:{liveEnabled?:boolea
     const question=parseInterviewOpening(reply);if(!question)throw Error("The generated opening question was unavailable. Starting with a guided question instead.");
     selected[0]=question;const duplicate=selected.findIndex((q,i)=>i>0&&q===question);if(duplicate>=0){const replacement=pool.find(([q])=>!selected.includes(q))?.[0];if(replacement)selected[duplicate]=replacement;else selected.splice(duplicate,1);}setGenerated({0:true});
    }catch(e){if(!mounted.current||controller.signal.aborted)return;setError((e instanceof Error?e.message:"Live question unavailable.")+" You can continue with guided practice.");}
-   finally{if(request.current===controller){request.current=null;if(mounted.current)setBusy(false);}}
+   finally{await credit.refresh();if(request.current===controller){request.current=null;if(mounted.current)setBusy(false);}}
   }
   if(!mounted.current)return;setSession(selected);setStarted(true);prior.current=[...prior.current,...selected].slice(-70);readLocal(selected[0]);
  }
  function setAnswer(text:string){setAnswers(prev=>{const next=[...prev];next[index]=text.slice(0,2600);return next;});}
  function appendAnswer(text:string){setAnswers(prev=>{const next=[...prev];next[index]=((next[index]??"")+" "+text).trim().slice(0,2600);return next;});}
  async function reviewAnswer(){
-  if(!liveEnabled||!ai||request.current||reviews[index]||!answers[index]?.trim()||listening)return;
+  if(!liveEnabled||!ai||credit.blocked||request.current||reviews[index]||!answers[index]?.trim()||listening)return;
   stopVoice();const i=index,controller=new AbortController();request.current=controller;setBusy(true);setError("");
   try{
    const content=JSON.stringify({question:session[i],answer:answers[i].trim(),targetRole:jobFocus.trim()||interviewCareers[role].name,experience:level,interviewType:mode});
@@ -84,7 +86,7 @@ export default function InterviewCentre({liveEnabled=false}:{liveEnabled?:boolea
     setSession(prev=>prev.map((q,j)=>j===i+1?parsed.question!:q));setGenerated(prev=>({...prev,[i+1]:true}));prior.current=[...prior.current,parsed.question].slice(-70);
    }
   }catch(err){if(mounted.current&&!controller.signal.aborted)setError(err instanceof Error?err.message:"AI feedback unavailable.");}
-  finally{if(request.current===controller){request.current=null;if(mounted.current)setBusy(false);}}
+  finally{await credit.refresh();if(request.current===controller){request.current=null;if(mounted.current)setBusy(false);}}
  }
  function advance(){if(busy||listening)return;stopVoice();if(index+1===session.length){stopCamera();cloud?.record({scope:"interview:"+role,item:"self-assessment",correct:Object.values(checks).filter(Boolean).length,total:session.length*criteria.length});}else readLocal(session[index+1]);setIndex(i=>i+1);}
  function reset(){if(listening||busy)return;stopVoice();stopCamera();setStarted(false);setSession([]);setAnswers([]);setReviews({});setChecks({});setHistory([]);setGenerated({});setIndex(0);setError("");}
@@ -111,7 +113,7 @@ export default function InterviewCentre({liveEnabled=false}:{liveEnabled?:boolea
    <details className="mt-3 rounded-lg border border-slate-200 p-3"><summary className="cursor-pointer text-sm font-semibold text-violet-800">Practise a question of my own</summary><label className="mt-2 block text-sm">Opening question<textarea disabled={busy} rows={2} maxLength={250} value={custom} onChange={e=>setCustom(e.target.value)} placeholder="Paste or type the interview question you want to practise." className="mt-1 block w-full"/></label></details>
    <div className="mt-4 space-y-2 border-t border-slate-100 pt-3">{liveEnabled&&<label className="flex items-start gap-2 text-sm"><input disabled={busy} type="checkbox" checked={ai} onChange={e=>setAI(e.target.checked)}/><span><strong>Adaptive AI feedback and follow-up questions</strong><span className="block text-xs font-normal text-slate-500">New question and review each use 1 credit; guided practice is free.</span></span></label>}
    <label className="flex items-start gap-2 text-sm"><input disabled={busy} type="checkbox" checked={autoSpeak} onChange={e=>setAutoSpeak(e.target.checked)}/><span>Automatically read questions aloud when a device voice is available</span></label></div>
-   <div className="mt-4 flex flex-wrap items-center justify-between gap-2"><div className="text-xs text-slate-500">{pool.length} {role===customCareerId?"general competency":"original guided"} questions · fresh selection each attempt</div><button disabled={busy||(role===customCareerId&&!jobFocus.trim())} onClick={()=>void start()} className={primary}>{busy?"Preparing interview…":ai&&liveEnabled&&!custom.trim()?"Start interview · 1 credit":"Start interview"}<ChevronRight size={16}/></button>{busy&&<button type="button" onClick={()=>request.current?.abort()} className={secondary}>Cancel</button>}</div>
+   {ai&&liveEnabled&&<><CreditGateNotice cost={1}/>{credit.blocked&&<button type="button" disabled={busy} onClick={()=>setAI(false)} className={secondary}>Continue with free guided practice</button>}</>}<div className="mt-4 flex flex-wrap items-center justify-between gap-2"><div className="text-xs text-slate-500">{pool.length} {role===customCareerId?"general competency":"original guided"} questions · fresh selection each attempt</div><button disabled={busy||(role===customCareerId&&!jobFocus.trim())||(ai&&liveEnabled&&!custom.trim()&&credit.blocked)} onClick={()=>void start()} className={primary}>{busy?"Preparing interview…":ai&&liveEnabled&&!custom.trim()?"Start interview · 1 credit":"Start interview"}<ChevronRight size={16}/></button>{busy&&<button type="button" onClick={()=>request.current?.abort()} className={secondary}>Cancel</button>}</div>
   </section>:finished?<section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5"><div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-bold text-lg">Interview review</h2><p className="text-xs text-slate-500">{answers.filter(a=>a?.trim()).length} answered · {Object.keys(reviews).length} AI reviews</p></div><button onClick={save} className={secondary}><Download size={16}/>Save preparation notes</button></div>
    <div className="mt-3 divide-y divide-slate-100">{session.map((q,i)=><article key={i} className="py-3"><h3 className="font-semibold text-sm">{i+1}. {q}</h3><p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{answers[i]||"Not answered"}</p><div className="mt-2 rounded-lg bg-slate-50 p-3 text-sm"><strong className="text-xs">{reviews[i]?"AI feedback":"Suggested approach"}</strong>{reviews[i]?<TutorReply text={reviews[i]}/>:<p className="mt-1">{guidance(q)}</p>}</div></article>)}</div><div className="mt-3 flex flex-wrap gap-2"><button onClick={reset} className={primary}>Practise again</button><button onClick={retry} className={secondary}>Retry these questions</button><button onClick={()=>switchTab("coach")} className={secondary}>Ask a follow-up question</button></div><p className="mt-3 text-xs text-slate-500">Preparation notes download to your device; not stored as account chat history.</p>
   </section>:<section className="space-y-3">
@@ -125,7 +127,7 @@ export default function InterviewCentre({liveEnabled=false}:{liveEnabled?:boolea
     {speaking?<button onClick={stopVoice} className={secondary+" mt-2"}><StopCircle size={15}/>Stop reading</button>:<DeviceReadAloud key={index+":"+session[index]} text={session[index]} context={{kind:"general",subject:"english"}} allowBrowserVoice label="Read question aloud"/>}
     <label className="mt-4 block text-sm font-semibold">Your answer<textarea aria-label="Your answer" rows={5} maxLength={2600} value={answers[index]??""} disabled={busy||!!reviews[index]} onChange={e=>setAnswer(e.target.value)} placeholder="Speak or type your answer. Review the transcript before submitting." className="mt-1 w-full"/></label>
     {!reviews[index]&&<VoiceDictation key={index+":"+tab} disabled={busy||tab!=="mock"} onStart={stopVoice} onListeningChange={setListening} onTranscript={appendAnswer}/>}
-    {liveEnabled&&ai&&!reviews[index]&&<div className="mt-3 flex flex-wrap gap-2"><button onClick={()=>void reviewAnswer()} disabled={busy||listening||!answers[index]?.trim()} className={primary}>{busy?"Reviewing…":"Submit answer · 1 credit"}</button>{busy&&<button onClick={()=>request.current?.abort()} className={secondary}>Cancel</button>}</div>}
+    {liveEnabled&&ai&&!reviews[index]&&<><CreditGateNotice cost={1}/><div className="mt-3 flex flex-wrap gap-2"><button onClick={()=>void reviewAnswer()} disabled={busy||listening||!answers[index]?.trim()||credit.blocked} className={primary}>{busy?"Reviewing…":"Submit answer · 1 credit"}</button>{busy&&<button onClick={()=>request.current?.abort()} className={secondary}>Cancel</button>}</div></>}
     {!!reviews[index]&&<div className="mt-3 rounded-lg border border-violet-100 bg-violet-50 p-3 text-sm"><h3 className="mb-1 font-semibold">Interview feedback</h3><TutorReply text={reviews[index]}/>{index+1<session.length&&<p className="mt-2 text-xs text-slate-600">{generated[index+1]?"The next question has been generated from your interview.":"Continue with another guided question."}</p>}</div>}
     {role===customCareerId&&<p className="mt-2 text-xs text-slate-600">AI can personalise questions for your exact job title. Without AI feedback, this path uses general competency practice.</p>}
    <details className="mt-3 rounded-lg border border-slate-200 p-3"><summary className="cursor-pointer text-sm font-semibold text-slate-700">Self-review &amp; model approach</summary><p className="mt-2 text-sm">{guidance(session[index])}</p><div className="mt-3 grid gap-2 sm:grid-cols-2">{criteria.map((c,i)=><label className="flex items-center gap-2 text-sm" key={c}><input type="checkbox" checked={!!checks[index+":"+i]} onChange={e=>setChecks(prev=>({...prev,[index+":"+i]:e.target.checked}))}/>{c}</label>)}</div></details>
