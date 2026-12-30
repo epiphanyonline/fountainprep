@@ -28,5 +28,5 @@ export default function SpokenReply({text,context,playOnLoad=false}:{text:string
  }catch(e){if(!controller.signal.aborted)setError(e instanceof Error?e.message:"Audio unavailable.");}
  finally{if(!controller.signal.aborted){pending.current=null;setBusy(false);}}
  }
- return <div className="mt-3 space-y-2"><button type="button" disabled={busy||!!url} onClick={()=>void load()} className="rounded-lg border px-3 py-2 text-sm">{busy?"Preparing audio…":url?"Audio ready":playOnLoad?"Listen to AYO":"Prepare spoken reply"}</button>{url&&<><audio ref={audio} controls src={url} className="max-w-full"/><label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={slow} onChange={e=>setSlow(e.target.checked)}/>Slower playback</label></>}{error&&<p role="status" className="text-xs">{error}</p>}</div>;
+ return <div className="mt-3 space-y-2"><button type="button" disabled={busy||!!url} onClick={()=>void load()} className="rounded-lg border px-3 py-2 text-sm">{busy?"Preparing audio…":url?"Audio ready":playOnLoad?"Listen":"Prepare spoken reply"}</button>{url&&<><audio ref={audio} controls src={url} className="max-w-full"/><label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={slow} onChange={e=>setSlow(e.target.checked)}/>Slower playback</label></>}{error&&<p role="status" className="text-xs">{error}</p>}</div>;
 }

@@ -22,7 +22,7 @@ const activities=[
  ["study","Study topics","Learn with explanations and worked examples",BookOpen],
  ["practice","Practice questions","Answer questions and get instant feedback",ClipboardCheck],
  ["mock","Mock exams","Timed papers and answer review",Timer],
- ["coach","Ask AYO","Personalised, conversational exam coaching",MessageCircle],
+ ["coach","Ask an exam question","Personalised, conversational exam coaching",MessageCircle],
 ] as const;
 interface Props{liveEnabled?:boolean;initialBoard?:string;initialSubject?:string;initialView?:string;initialTopic?:string;initialCountry?:string}
 export default function ExamPreparationCentre({liveEnabled=false,initialBoard,initialSubject,initialView,initialTopic,initialCountry}:Props){
@@ -75,7 +75,7 @@ export default function ExamPreparationCentre({liveEnabled=false,initialBoard,in
    {visible("mock")&&<div hidden={view!=="mock"}><ExamMockCentre key={scope} board={board} subject={subject} liveEnabled={liveEnabled} onActiveChange={setActive} onComplete={onMockComplete} onAsk={liveEnabled?askQuestion:undefined}/></div>}
    {view==="coach"&&currentCoachSubject&&<><ExamCoach key={scope+":"+coachVersion} exam={board} subject={currentCoachSubject} topics={currentCoachSubject===subject?data.modules.map(m=>m.title):validSchoolSubject(currentCoachSubject)?schoolModules(board,currentCoachSubject).map(m=>m.title):[]} initialQuestion={coachDraft} liveEnabled={liveEnabled} onExit={returnFromCoach}/>{returnView&&<button onClick={returnFromCoach} className="w-full rounded-xl border border-violet-200 bg-white p-3 text-sm font-semibold text-violet-800">Return to {returnView==="mock"?"mock results":returnView==="study"?"study topics":"practice questions"}</button>}</>}
    </div>}
-   <details className="mt-5 rounded-xl border border-violet-100 bg-white p-3 text-xs text-slate-600"><summary className="cursor-pointer font-semibold text-slate-700">About this exam preparation</summary><p className="mt-2 leading-relaxed">Original materials and AI coaching for independent learning. This is not an official examination, a complete verified board syllabus, or certified grading. Paper sets can share questions. AYO can make mistakes. Do not enter personal information. {isIelts(board)?"Listening uses device voices; speaking text review cannot assess pronunciation.":subject==="literature"?"Literature focuses on unseen texts and skills, not prescribed set-text coverage.":""} Independent practice does not use AI credits; AI assistance may use credits.</p></details>
+   <details className="mt-5 rounded-xl border border-violet-100 bg-white p-3 text-xs text-slate-600"><summary className="cursor-pointer font-semibold text-slate-700">About this exam preparation</summary><p className="mt-2 leading-relaxed">Original materials and AI coaching for independent learning. This is not an official examination, a complete verified board syllabus, or certified grading. Paper sets can share questions. The AI tutor can make mistakes. Do not enter personal information. {isIelts(board)?"Listening uses device voices; speaking text review cannot assess pronunciation.":subject==="literature"?"Literature focuses on unseen texts and skills, not prescribed set-text coverage.":""} Independent practice does not use AI credits; AI assistance may use credits.</p></details>
   </>}
   </>}
  </div></main>;

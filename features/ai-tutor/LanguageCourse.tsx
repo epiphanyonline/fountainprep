@@ -81,7 +81,7 @@ export default function LanguageCourse({ language, lessons, disabled, onPractice
       } />}
       {practised.length > 0 && <p className="text-xs text-slate-600">{practised.length} of {lessons.length} lessons practised (authored phrase checks, not proficiency scores)</p>}
       <div className="flex flex-wrap gap-3">
-        {liveEnabled&&<button type="button" disabled={disabled} className="rounded-lg bg-violet-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50" onClick={() => onPractice(lesson)}>{globalPilot?"Practise this lesson in conversation":"Practise this lesson with AYO"}</button>}
+        {liveEnabled&&<button type="button" disabled={disabled} className="rounded-lg bg-violet-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50" onClick={() => onPractice(lesson)}>{globalPilot?"Practise this lesson in conversation":"Practise this lesson with the AI tutor"}</button>}
         {index + 1 < lessons.length && <button type="button" disabled={disabled} className="rounded-lg border border-violet-300 px-3 py-2 text-sm" onClick={() => {setIndex(index + 1);setPhraseIndex(0);}}>Next lesson</button>}
       </div>
     </div>}

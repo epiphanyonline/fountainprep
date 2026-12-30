@@ -23,7 +23,7 @@ describe("private portal product corrections",()=>{
     expect(subjects).toContain("Physics");
     expect(subjects).toContain("Biology");
     const dashboard=renderToStaticMarkup(<ExamPreparationCentre initialBoard="jamb" initialSubject="mathematics"/>);
-    for(const title of ["Study topics","Practice questions","Mock exams","Ask AYO"])expect(dashboard).toContain(title);
+    for(const title of ["Study topics","Practice questions","Mock exams","Ask an exam question"])expect(dashboard).toContain(title);
     const mock=renderToStaticMarkup(<ExamPreparationCentre initialBoard="jamb" initialSubject="mathematics" initialView="mock"/>);
     expect(mock).toContain("180 original questions");
     expect(mock).toContain("Start full practice paper");

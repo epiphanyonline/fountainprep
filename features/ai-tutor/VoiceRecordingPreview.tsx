@@ -81,14 +81,14 @@ export default function VoiceRecordingPreview({onDraft,onSend,disabled=false,voi
   finally{if(id===generation.current){pending.current=null;setTranscribing(false);}}
  }
  return <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5">
-  <h2 className="font-semibold">{voiceEnabled?"Record a question for AYO":"Microphone rehearsal"}</h2>
-  <p className="mt-2 text-sm text-slate-600">{voiceEnabled?"Record your turn, then select Transcribe recording. Check the words before you send them to AYO. Transcription sends your recording to the speech provider.":"Voice conversation is unavailable in this preview. You can record and play back locally, or type a message to AYO."}</p>
+  <h2 className="font-semibold">{voiceEnabled?"Record a question for AI tutor":"Microphone rehearsal"}</h2>
+  <p className="mt-2 text-sm text-slate-600">{voiceEnabled?"Record your turn, then select Transcribe recording. Check the words before you send them to the AI tutor. Transcription sends your recording to the speech provider.":"Voice conversation is unavailable in this preview. You can record and play back locally, or type a message to the AI tutor."}</p>
   <div className="mt-3 flex flex-wrap gap-3">
    <button type="button" disabled={disabled||transcribing||phase!=="idle"} onClick={()=>void start()} className="rounded-lg bg-violet-700 px-4 py-2 text-white disabled:opacity-50">Record</button>
    <button type="button" disabled={phase!=="recording"} onClick={()=>{if(active.current?.state==="recording")active.current.stop();}} className="rounded-lg border px-4 py-2 disabled:opacity-50">Finish recording</button>
    <button type="button" onClick={()=>{clear();setTranscribing(false);setAudio("");setTranscript("");setPhase("idle");setStatus("Recording discarded.");}} className="rounded-lg border px-4 py-2">Discard</button>
   </div>
   <p role="status" className="mt-3 text-sm">{status}</p>
-  {audio&&<><audio className="mt-3 max-w-full" controls src={audio}/>{voiceEnabled&&<button type="button" disabled={disabled||transcribing} onClick={()=>void transcribe()} className="mt-2 rounded-lg border px-4 py-2">Transcribe recording</button>}<label className="mt-3 block text-sm" htmlFor="voice-draft">Review or enter what you said</label><textarea id="voice-draft" className="w-full rounded-lg border p-2" maxLength={700} value={transcript} onChange={e=>setTranscript(e.target.value)}/><button type="button" disabled={disabled||transcribing||!transcript.trim()||!(onSend||onDraft)} onClick={()=>(onSend??onDraft)?.(transcript.trim())} className="mt-2 rounded-lg border px-4 py-2 disabled:opacity-50">{onSend?"Send transcript to AYO":"Use text in learning request"}</button></>}
+  {audio&&<><audio className="mt-3 max-w-full" controls src={audio}/>{voiceEnabled&&<button type="button" disabled={disabled||transcribing} onClick={()=>void transcribe()} className="mt-2 rounded-lg border px-4 py-2">Transcribe recording</button>}<label className="mt-3 block text-sm" htmlFor="voice-draft">Review or enter what you said</label><textarea id="voice-draft" className="w-full rounded-lg border p-2" maxLength={700} value={transcript} onChange={e=>setTranscript(e.target.value)}/><button type="button" disabled={disabled||transcribing||!transcript.trim()||!(onSend||onDraft)} onClick={()=>(onSend??onDraft)?.(transcript.trim())} className="mt-2 rounded-lg border px-4 py-2 disabled:opacity-50">{onSend?"Send transcript to the AI tutor":"Use text in learning request"}</button></>}
  </section>;
 }

@@ -55,7 +55,7 @@ describe("Exam centre audit",()=>{
   const skills=renderToStaticMarkup(<ExamPreparationCentre initialBoard="ielts-academic"/>);
   for(const skill of ["Reading","Listening","Writing","Speaking"])expect(skills).toContain(skill);
   const coach=renderToStaticMarkup(<ExamPreparationCentre initialBoard="jamb" initialSubject="physics" initialView="coach" liveEnabled/>);
-  expect(coach).toContain("AYO Exam Tutor");expect(coach).toContain("Ask a question or reply to AYO");expect(coach).not.toContain("Do not claim verified syllabus coverage");
+  expect(coach).toContain("AI exam tutor");expect(coach).toContain("Type or speak your exam question");expect(coach).not.toContain("Do not claim verified syllabus coverage");
   const practice=renderToStaticMarkup(<ExamPreparationCentre initialBoard="neco" initialSubject="biology" initialView="practice"/>);
   expect(practice).toContain("50 available");expect(practice).toContain("Start 10 questions");
  });

@@ -29,7 +29,7 @@ export default function CareerPractice({ onPractise, disabled, globalPilot = fal
       {practice && <StudyCourse key={practice.id} title="Workplace knowledge check" modules={[practice]} disabled={disabled}/>}
       <button type="button" disabled={disabled} className="rounded-lg border border-violet-300 bg-white px-3 py-2 font-semibold disabled:opacity-50"
         onClick={() => onPractise("I am practising as a " + lesson.jobTitle + ". Give me feedback as I work through this fictional exercise: " + lesson.exercise + " Start with one question and wait for my answer.")}>
-        Practise the exercise with AYO
+        Practise the exercise with the AI tutor
       </button>
       <div className="flex flex-wrap gap-4">
         <Link className="font-semibold text-violet-800 underline" href={(globalPilot ? "/global?learn=interview&role=" : "/interview-centre?role=") + role.interviewIndex}>Practise a role-specific interview</Link>

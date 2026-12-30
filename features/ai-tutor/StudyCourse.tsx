@@ -89,7 +89,7 @@ export default function StudyCourse({ title, modules, onAsk, disabled, progressS
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => setPractice("topic")} className="rounded-lg bg-violet-700 px-3 py-2 text-sm font-semibold text-white">Practise this topic</button>
           {modules.length > 1 && <button type="button" onClick={() => setPractice("mixed")} className="rounded-lg border px-3 py-2 text-sm">Take the mixed practice set</button>}
-          {onAsk && <button type="button" disabled={disabled} onClick={() => onAsk(selected)} className="rounded-lg border px-3 py-2 text-sm disabled:opacity-50">Ask AYO about this topic</button>}
+          {onAsk && <button type="button" disabled={disabled} onClick={() => onAsk(selected)} className="rounded-lg border px-3 py-2 text-sm disabled:opacity-50">Ask about this topic</button>}
         </div>
       </div>}
     {completed.length > 0 && <div className="mt-3 text-xs text-slate-600"><p>{completed.length} of {modules.length} topics practised</p><ul className="mt-1 space-y-1">{completed.map(item=>{const result=localHistory.progress.results[item.id];return <li key={item.id}>{item.title}: {result.correct}/{result.total} on latest topic practice</li>;})}</ul></div>}

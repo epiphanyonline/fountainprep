@@ -11,7 +11,7 @@ export default function LanguageConversationStudio({language,level,setLevel,onSe
  const [group,setGroup]=useState(0);
  const [scenario,setScenario]=useState<string>(languageScenarios[0][1][0]);
  return <section className="mt-4 rounded-xl border border-violet-200 bg-white p-4">
-  <h2 className="font-semibold">Conversation studio</h2><p className="mt-1 text-sm text-slate-600">32 real-life situations, personalised to your level. AYO acts as your conversation partner and adapts as you answer.</p>
+  <h2 className="font-semibold">Conversation studio</h2><p className="mt-1 text-sm text-slate-600">32 real-life situations, personalised to your level. The AI tutor acts as your conversation partner and adapts as you answer.</p>
   <div className="mt-3 grid gap-2 sm:grid-cols-2">
    <label className="text-sm font-medium">My conversation level<select disabled={disabled} value={level} onChange={e=>setLevel(e.target.value as Level)} className="mt-1 block w-full rounded-lg border p-3"><option value="foundation">Complete beginner</option><option value="everyday">Everyday conversation</option><option value="intermediate">Independent conversation</option><option value="advanced">Advanced conversation</option></select></label>
    <label className="text-sm font-medium">Situation type<select disabled={disabled} value={group} onChange={e=>{const i=Number(e.target.value);setGroup(i);setScenario(languageScenarios[i][1][0]);}} className="mt-1 block w-full rounded-lg border p-3">{languageScenarios.map(([title],i)=><option key={title} value={i}>{title}</option>)}</select></label>

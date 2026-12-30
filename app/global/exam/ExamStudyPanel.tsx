@@ -11,7 +11,7 @@ export default function ExamStudyPanel({modules,results=[],onPractise,onAsk}:{mo
   <h2 className="mt-3 text-2xl font-bold">{current.title}</h2>
   <p className="mt-3 leading-relaxed text-slate-700">{current.method}</p>
   <div className="mt-4 rounded-xl bg-violet-50 p-4"><div className="flex items-center gap-2 font-semibold text-violet-900"><BookOpen size={18}/>Worked example</div><p className="mt-2 whitespace-pre-line leading-relaxed text-slate-800">{current.example}</p></div>
-  <div className="mt-5 grid gap-2 sm:grid-cols-2"><button className="rounded-xl bg-violet-700 p-3 text-sm font-semibold text-white" onClick={()=>onPractise(current.id)}>Practise this topic</button>{onAsk&&<button onClick={()=>onAsk("Teach me "+current.title+".")} className="rounded-xl border border-violet-300 p-3 text-sm font-semibold text-violet-800">Learn with AYO · 1 credit</button>}</div>
+  <div className="mt-5 grid gap-2 sm:grid-cols-2"><button className="rounded-xl bg-violet-700 p-3 text-sm font-semibold text-white" onClick={()=>onPractise(current.id)}>Practise this topic</button>{onAsk&&<button onClick={()=>onAsk("Teach me "+current.title+".")} className="rounded-xl border border-violet-300 p-3 text-sm font-semibold text-violet-800">Learn with AI · 1 credit</button>}</div>
  </section>;
  return <section className="rounded-2xl border border-violet-100 bg-white p-4 shadow-sm sm:p-5">
   <h2 className="text-xl font-bold">Study topics</h2><p className="mt-1 text-sm text-slate-600">{modules.length} guided topics. Choose any one to start.</p>

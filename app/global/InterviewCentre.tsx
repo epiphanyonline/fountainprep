@@ -9,6 +9,7 @@ import {requestPrivateChat} from "./privateChatClient";
 import PrivateTopicChat,{downloadPracticeNotes} from "./PrivateTopicChat";
 import VoiceDictation from "./VoiceDictation";
 import DeviceReadAloud from "@/features/ai-tutor/DeviceReadAloud";
+import {onVoiceFocus,takeVoiceFocus} from "@/features/ai-tutor/voiceInteraction";
 import {chooseDeviceVoice} from "@/features/ai-tutor/deviceVoiceSelection";
 import type {TutorChatMessage} from "@/features/ai-tutor/conversationBoundary";
 import TutorReply from "@/features/ai-tutor/TutorReply";
@@ -25,12 +26,13 @@ export default function InterviewCentre({liveEnabled=false}:{liveEnabled?:boolea
  const [ai,setAI]=useState(liveEnabled),[autoSpeak,setAutoSpeak]=useState(true),[started,setStarted]=useState(false),[session,setSession]=useState<string[]>([]),[index,setIndex]=useState(0);
  const [answers,setAnswers]=useState<string[]>([]),[reviews,setReviews]=useState<Record<number,string>>({}),[generated,setGenerated]=useState<Record<number,boolean>>({}),[checks,setChecks]=useState<Record<string,boolean>>({}),[history,setHistory]=useState<TutorChatMessage[]>([]);
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[speaking,setSpeaking]=useState(false),[listening,setListening]=useState(false),[camera,setCamera]=useState(false),[cameraPending,setCameraPending]=useState(false);
- const request=useRef<AbortController|null>(null),prior=useRef<string[]>([]),mounted=useRef(true),video=useRef<HTMLVideoElement>(null),stream=useRef<MediaStream|null>(null),cameraGeneration=useRef(0),utterance=useRef<SpeechSynthesisUtterance|null>(null);
+ const voiceOwner=useRef({}),request=useRef<AbortController|null>(null),prior=useRef<string[]>([]),mounted=useRef(true),video=useRef<HTMLVideoElement>(null),stream=useRef<MediaStream|null>(null),cameraGeneration=useRef(0),utterance=useRef<SpeechSynthesisUtterance|null>(null);
  useEffect(()=>{
   mounted.current=true;const value=new URLSearchParams(window.location.search).get("role");
   if(value!==null&&/^\d+$/.test(value)&&Number(value)<roles.length)setRole(Number(value));
   if("speechSynthesis" in window)window.speechSynthesis.getVoices();
-  return()=>{mounted.current=false;request.current?.abort();cameraGeneration.current++;stream.current?.getTracks().forEach(t=>t.stop());if(utterance.current&&"speechSynthesis" in window)window.speechSynthesis.cancel();};
+  const unsubscribeVoice=onVoiceFocus(voiceOwner.current,()=>{if(utterance.current)stopVoice();});
+  return()=>{unsubscribeVoice();mounted.current=false;request.current?.abort();cameraGeneration.current++;stream.current?.getTracks().forEach(t=>t.stop());if(utterance.current&&"speechSynthesis" in window)window.speechSynthesis.cancel();};
  },[]);
  useEffect(()=>{if(camera&&video.current)video.current.srcObject=stream.current;},[camera,tab,started,index]);
  const pool=interviewPool(role,mode,level==="experienced"),guides=new Map([...roleInterviewBank(role),...competencyInterviewBank]),finished=started&&index>=session.length;
@@ -42,7 +44,7 @@ export default function InterviewCentre({liveEnabled=false}:{liveEnabled?:boolea
   if(!voice)return; // The manual reader below offers explicit consent for browser-service voices.
   const u=new SpeechSynthesisUtterance(question);u.voice=voice;u.lang=voice.lang;u.rate=0.91;
   u.onend=u.onerror=()=>{if(utterance.current===u){utterance.current=null;if(mounted.current)setSpeaking(false);}};
-  utterance.current=u;setSpeaking(true);window.speechSynthesis.speak(u);
+  takeVoiceFocus(voiceOwner.current);utterance.current=u;setSpeaking(true);window.speechSynthesis.speak(u);
  }
  const stopCamera=useCallback(()=>{cameraGeneration.current++;stream.current?.getTracks().forEach(t=>t.stop());stream.current=null;setCamera(false);setCameraPending(false);},[]);
  async function toggleCamera(){if(camera){stopCamera();return;}if(cameraPending)return;const gen=++cameraGeneration.current;setCameraPending(true);setError("");try{const s=await navigator.mediaDevices.getUserMedia({video:true,audio:false});if(!mounted.current||gen!==cameraGeneration.current){s.getTracks().forEach(t=>t.stop());return;}stream.current=s;setCamera(true);}catch{if(mounted.current&&gen===cameraGeneration.current)setError("Camera unavailable. You can continue without it.");}finally{if(mounted.current&&gen===cameraGeneration.current)setCameraPending(false);}}
@@ -107,7 +109,7 @@ export default function InterviewCentre({liveEnabled=false}:{liveEnabled?:boolea
    <label className="mt-3 block text-sm font-medium">Specific job title or focus <span className="text-xs font-normal text-slate-500">(optional)</span><input value={jobFocus} disabled={busy} maxLength={140} onChange={e=>setJobFocus(e.target.value)} placeholder="e.g. Finance officer, junior SQL analyst" className="mt-1 block w-full"/></label>
    <details className="mt-3 rounded-lg border border-slate-200 p-3"><summary className="cursor-pointer text-sm font-semibold text-violet-800">Practise a question of my own</summary><label className="mt-2 block text-sm">Opening question<textarea disabled={busy} rows={2} maxLength={250} value={custom} onChange={e=>setCustom(e.target.value)} placeholder="Paste or type the interview question you want to practise." className="mt-1 block w-full"/></label></details>
    <div className="mt-4 space-y-2 border-t border-slate-100 pt-3">{liveEnabled&&<label className="flex items-start gap-2 text-sm"><input disabled={busy} type="checkbox" checked={ai} onChange={e=>setAI(e.target.checked)}/><span><strong>Adaptive AI feedback and follow-up questions</strong><span className="block text-xs font-normal text-slate-500">New question and review each use 1 credit; guided practice is free.</span></span></label>}
-   <label className="flex items-start gap-2 text-sm"><input disabled={busy} type="checkbox" checked={autoSpeak} onChange={e=>setAutoSpeak(e.target.checked)}/><span>Read questions aloud when an offline voice is available</span></label></div>
+   <label className="flex items-start gap-2 text-sm"><input disabled={busy} type="checkbox" checked={autoSpeak} onChange={e=>setAutoSpeak(e.target.checked)}/><span>Automatically read questions aloud when a device voice is available</span></label></div>
    <div className="mt-4 flex flex-wrap items-center justify-between gap-2"><div className="text-xs text-slate-500">{pool.length} original guided questions · fresh selection each attempt</div><button disabled={busy} onClick={()=>void start()} className={primary}>{busy?"Preparing interview…":ai&&liveEnabled&&!custom.trim()?"Start interview · 1 credit":"Start interview"}<ChevronRight size={16}/></button>{busy&&<button type="button" onClick={()=>request.current?.abort()} className={secondary}>Cancel</button>}</div>
   </section>:finished?<section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5"><div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-bold text-lg">Interview review</h2><p className="text-xs text-slate-500">{answers.filter(a=>a?.trim()).length} answered · {Object.keys(reviews).length} AI reviews</p></div><button onClick={save} className={secondary}><Download size={16}/>Save preparation notes</button></div>
    <div className="mt-3 divide-y divide-slate-100">{session.map((q,i)=><article key={i} className="py-3"><h3 className="font-semibold text-sm">{i+1}. {q}</h3><p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{answers[i]||"Not answered"}</p><div className="mt-2 rounded-lg bg-slate-50 p-3 text-sm"><strong className="text-xs">{reviews[i]?"AI feedback":"Suggested approach"}</strong>{reviews[i]?<TutorReply text={reviews[i]}/>:<p className="mt-1">{guidance(q)}</p>}</div></article>)}</div><div className="mt-3 flex flex-wrap gap-2"><button onClick={reset} className={primary}>Practise again</button><button onClick={retry} className={secondary}>Retry these questions</button><button onClick={()=>switchTab("coach")} className={secondary}>Ask a follow-up question</button></div><p className="mt-3 text-xs text-slate-500">Preparation notes download to your device; not stored as account chat history.</p>

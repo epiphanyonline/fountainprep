@@ -21,14 +21,14 @@ export default function IeltsSkills({academic,liveEnabled}:{academic:boolean;liv
   try{
    const token=(await supabase.auth.getSession()).data.session?.access_token;
    ctrl.signal.throwIfAborted();
-   if(!token)throw Error("Sign in again to use AYO.");
+   if(!token)throw Error("Sign in again to use AI tutor.");
    const content=JSON.stringify({task:prompt,response:answer.trim()});
    if(content.length>700)throw Error("Please shorten your response for this mini exercise.");
    const r=await fetch("/global/api/chat",{method:"POST",signal:ctrl.signal,cache:"no-store",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({context:{kind:"general",subject:"english"},mode:"teach",topic:"IELTS "+(academic?"Academic":"General Training")+" "+skill+" mini practice",messages:[{role:"user",content}]})});
    if(r.status===429)throw Error("Daily AI allowance reached. Continue with the self-review checklist.");
-   if(!r.ok)throw Error("AYO feedback is unavailable. Try again later.");
+   if(!r.ok)throw Error("AI feedback is unavailable. Try again later.");
    const result=await r.json();
-   if(result.live!==true||typeof result.response!=="string")throw Error("Live AYO is unavailable.");
+   if(result.live!==true||typeof result.response!=="string")throw Error("Live AI is unavailable.");
    ctrl.signal.throwIfAborted();setFeedback(result.response);
   }catch(e){if(!ctrl.signal.aborted)setFeedback(e instanceof Error?e.message:"Feedback unavailable.");}
   finally{if(pending.current===ctrl){pending.current=null;setBusy(false);}}
@@ -47,7 +47,7 @@ export default function IeltsSkills({academic,liveEnabled}:{academic:boolean;liv
    {skill==="speaking"&&<p className="mt-2 text-sm">Speak for one minute privately, then dictate or type a brief sample. Text feedback cannot assess pronunciation or fluency.</p>}
    <label className="mt-4 block text-sm font-semibold">Your short response<textarea className="mt-2 block min-h-32 w-full rounded-lg border p-3 font-normal" value={answer} maxLength={Math.max(100,640-prompt.length)} disabled={busy} onChange={e=>{setAnswer(e.target.value);setFeedback("");}}/></label>
    <p className="mt-3 text-sm"><strong>Self-review:</strong> Did you answer the task, organise ideas clearly, use relevant examples and check grammar?</p>
-   {liveEnabled&&<button disabled={busy||!answer.trim()} className="mt-4 rounded-lg bg-violet-700 px-4 py-2 text-white disabled:opacity-50" onClick={()=>void review()}>{busy?"AYO is reviewing…":"Request AYO feedback (1 request)"}</button>}
+   {liveEnabled&&<button disabled={busy||!answer.trim()} className="mt-4 rounded-lg bg-violet-700 px-4 py-2 text-white disabled:opacity-50" onClick={()=>void review()}>{busy?"Reviewing…":"Request AI feedback (1 request)"}</button>}
    {feedback&&<div role="status" className="mt-3 whitespace-pre-wrap rounded-lg bg-violet-50 p-4 text-sm">{feedback}</div>}
   </div>}
  </section>
