@@ -10,7 +10,7 @@ import AcademicStudy from "@/features/ai-tutor/AcademicStudy";
 import UnifiedTutorWorkspace from "@/features/ai-tutor/UnifiedTutorWorkspace";
 import InterviewCentre from "./InterviewCentre";
 import ExamPreparationCentre from "./ExamPreparationCentre";
-import {validExam} from "./exam/catalogue";
+import {validExam,examName} from "./exam/catalogue";
 import {learningEntryContext,parseLearningContext} from "@/features/ai-tutor/learningContext";
 import {lessonBank} from "./languageLessonBank";
 import {referencePreparationEnabled} from "./spitchReference";
@@ -24,7 +24,7 @@ import FinanceQuestionPage from "./FinanceQuestionPage";
 import LiveTutorCentre from "./LiveTutorCentre";
 export const dynamic="force-dynamic";
 export const metadata:Metadata={title:"Fountain Prep Global",robots:{index:false,follow:false}};
-export default async function GlobalPage({searchParams}:{searchParams:Promise<{learn?:string;language?:string;role?:string;track?:string;subject?:string;stage?:string;board?:string;topic?:string;level?:string;goal?:string;session_id?:string;cancelled?:string}>}){
+export default async function GlobalPage({searchParams}:{searchParams:Promise<{learn?:string;language?:string;role?:string;track?:string;subject?:string;stage?:string;board?:string;topic?:string;level?:string;goal?:string;session_id?:string;cancelled?:string;country?:string}>}){
   if(!globalPortalEnabled(process.env))notFound();
   const mode=globalWalletMode(process.env),preview=mode==="test";
   const params=await searchParams;
@@ -46,7 +46,7 @@ export default async function GlobalPage({searchParams}:{searchParams:Promise<{l
     const legacyBoard=track==="ielts-reading"?"ielts-academic":"jamb",legacySubject=track==="ielts-reading"?"reading":track==="jamb-english"?"english":"mathematics";
     const selectedBoard=validExam(board)?board:learn==="exam-tutor"?legacyBoard:undefined;
     const selectedSubject=learn==="exam-tutor"?legacySubject:selectedBoard?.startsWith("ielts")&&subject==="english"?"reading":subject;
-    return wrap(<>{header}<ExamPreparationCentre key={String(selectedBoard)+":"+String(selectedSubject)+":"+learn} initialBoard={selectedBoard} initialSubject={selectedSubject} initialView={learn==="general"||learn==="exam-tutor"?"coach":undefined} initialTopic={topic} liveEnabled={globalPortalLiveEnabled(process.env)}/></>);
+    return wrap(<>{header}<ExamPreparationCentre key={String(selectedBoard)+":"+String(selectedSubject)+":"+learn} initialCountry={params.country} initialBoard={selectedBoard} initialSubject={selectedSubject} initialView={learn==="general"||learn==="exam-tutor"?"coach":undefined} initialTopic={topic} liveEnabled={globalPortalLiveEnabled(process.env)}/></>);
   }
   if(learn==="human")return wrap(<>{header}<LiveTutorCentre/></>);
   if(learn==="finance")return wrap(<>{header}<FinancialLiteracyCentre liveEnabled={globalPortalLiveEnabled(process.env)}/></>);
@@ -59,7 +59,7 @@ export default async function GlobalPage({searchParams}:{searchParams:Promise<{l
   if(learn&&["general","exam-tutor","language","homework","career-skills","finance-tutor"].includes(learn)){
     const context=(learn==="language"?parseLearningContext({kind:"language",language,level:"foundation"}):learn==="exam-tutor"?parseLearningContext({kind:"exam",track}):learn==="general"||learn==="homework"?parseLearningContext({kind:learn,subject}):null)??learningEntryContext(learn==="exam-tutor"?"exam":learn==="career-skills"?"professional":learn==="finance-tutor"?"finance":learn);
     const studyStage=stage&&["primary","secondary","university"].includes(stage)?stage:undefined;
-    const boardLabel=board&&({jamb:"JAMB UTME",waec:"WAEC WASSCE",neco:"NECO SSCE","ielts-academic":"IELTS Academic","ielts-general":"IELTS General Training"} as Record<string,string>)[board];
+    const boardLabel=validExam(board)?examName(board):undefined;
     const selectedTopic=typeof topic==="string"?topic.replace(/[\x00-\x1f]/g," ").trim().slice(0,140):"";
     const goalLabel=goal&&["conversation","travel","family","business","education","heritage"].includes(goal)?goal:undefined;
     const initialTopic=learn==="finance-tutor"&&selectedTopic

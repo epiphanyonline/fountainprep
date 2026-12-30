@@ -5,7 +5,7 @@ import {useGlobalProgress} from "./ProgressProvider";
 import {answered,correctAnswer,displayAnswer,displayedCorrect,questionScore} from "./exam/scoring";
 import DeviceReadAloud from "@/features/ai-tutor/DeviceReadAloud";
 type Passage={title:string;text:string};
-export default function FullMock({id,title,minutes,questions,passages,listening=false,onActiveChange,onAsk,onComplete}:{id:string;title:string;minutes:number;questions:MockQuestion[];passages?:Passage[];listening?:boolean;onActiveChange?:(active:boolean)=>void;onAsk?:(q:MockQuestion)=>void;onComplete?:(correct:number,total:number)=>void}){
+export default function FullMock({id,title,minutes,questions,passages,listening=false,startLabel="Start full practice paper",onActiveChange,onAsk,onComplete}:{id:string;title:string;minutes:number;questions:MockQuestion[];passages?:Passage[];listening?:boolean;startLabel?:string;onActiveChange?:(active:boolean)=>void;onAsk?:(q:MockQuestion)=>void;onComplete?:(correct:number,total:number)=>void}){
  const cloud=useGlobalProgress();
  const [start,setStart]=useState<number|null>(null),[seconds,setSeconds]=useState(minutes*60),[index,setIndex]=useState(0),[answers,setAnswers]=useState<Record<string,string>>({}),[flags,setFlags]=useState<string[]>([]),[finished,setFinished]=useState(false),[confirm,setConfirm]=useState(false),[reviewAll,setReviewAll]=useState(false);
  const recorded=useRef(false),question=questions[index],score=questionScore(questions,answers);
@@ -17,7 +17,7 @@ export default function FullMock({id,title,minutes,questions,passages,listening=
  useEffect(()=>{if(finished&&!recorded.current){recorded.current=true;cloud?.record({scope:"mock:"+id,item:"latest",correct:score,total:questions.length});onComplete?.(score,questions.length);}},[finished,cloud,id,score,questions.length,onComplete]);
  return <section className="mt-3 rounded-2xl border border-violet-200 bg-white p-4 sm:p-5">
   <h2 className="text-xl font-bold">{title}</h2><p className="mt-1 text-sm text-slate-600">{questions.length} original questions · {minutes} minutes. Practice paper, not an official examination, verified grade or score prediction.</p>
-  {start===null?<button onClick={()=>{recorded.current=false;setAnswers({});setIndex(0);setFlags([]);setFinished(false);setConfirm(false);setStart(Date.now());}} className="mt-4 rounded-lg bg-violet-700 px-4 py-3 font-semibold text-white">Start full practice paper</button>:finished?<div className="mt-4">
+  {start===null?<button onClick={()=>{recorded.current=false;setAnswers({});setIndex(0);setFlags([]);setFinished(false);setConfirm(false);setStart(Date.now());}} className="mt-4 rounded-lg bg-violet-700 px-4 py-3 font-semibold text-white">{startLabel}</button>:finished?<div className="mt-4">
    <h3 className="text-lg font-bold">Result: {score}/{questions.length} ({Math.round(100*score/questions.length)}%)</h3>
    <div className="my-3 grid gap-2 sm:grid-cols-2">{[...new Set(questions.map(q=>q.section))].map(s=>{const section=questions.filter(q=>q.section===s);return <p key={s} className="rounded-lg bg-violet-50 p-3 capitalize">{s}: {questionScore(section,answers)}/{section.length}</p>;})}</div>
    <p className="text-sm">Unanswered: {questions.length-answeredCount} · {cloud?.enabled?"Account progress sync is enabled.":"Enable account progress at the top of the page to save future results."}</p>

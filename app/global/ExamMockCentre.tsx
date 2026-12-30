@@ -4,7 +4,8 @@ import FullMock from "./FullMock";
 import WrittenMock from "./WrittenMock";
 import type {MockQuestion} from "./mockBank";
 import {ieltsReading,ieltsListening} from "./ieltsMockBank";
-import {JAMB_ELECTIVES,JAMB_PRESETS,validElectives,isIelts,subjectName,type ExamId,type ExamSubject,type JambElective,type SchoolSubject} from "./exam/catalogue";
+import {JAMB_ELECTIVES,JAMB_PRESETS,validElectives,isIelts,isRegionalExam,subjectName,type ExamId,type ExamSubject,type JambElective,type SchoolSubject} from "./exam/catalogue";
+import {regionalPaper} from "./exam/regionalBank";
 import {jambCustomPaper,selectPaper,schoolWritten} from "./exam/schoolBank";
 import {longIeltsReading,longIeltsListening} from "./exam/ieltsLongPaper";
 import {IELTS_FORMS,ieltsWritingTasks,ieltsSpeakingTasks} from "./exam/ieltsTasks";
@@ -28,6 +29,10 @@ export default function ExamMockCentre({board,subject,liveEnabled=false,onActive
    return <><section className="rounded-2xl border border-violet-100 bg-white p-4 shadow-sm"><h2 className="text-xl font-bold">{subjectName(subject)} mock</h2>{selectForm(2,["Extended paper","Short-passage practice paper"])}<p className="mt-3 text-xs text-slate-600">{subject==="listening"?"Device-generated English audio; accents, dialogue delivery and timing are not equivalent to official test audio.":"Original passages with mixed question types. Practice score is not an IELTS band."}</p></section><FullMock key={subject+form} id={board+"-"+subject+"-"+form} title={subjectName(subject)+" practice paper"} minutes={subject==="reading"?60:30} questions={paper.questions} passages={paper.passages} listening={subject==="listening"} {...mockProps}/></>;
   }
   return <><section className="rounded-2xl border border-violet-100 bg-white p-4 shadow-sm"><h2 className="text-xl font-bold">{subjectName(subject)} mock</h2>{selectForm(IELTS_FORMS)}</section><WrittenMock key={subject+form} title={subject==="speaking"?"Speaking · three-part rehearsal":"Writing · both tasks"} minutes={subject==="speaking"?14:60} tasks={subject==="speaking"?ieltsSpeakingTasks(form):ieltsWritingTasks(variant,form)} speaking={subject==="speaking"} review={liveEnabled?{board,subject:"english",skill:subject}:undefined} onActiveChange={activeChange}/></>;
+ }
+ if(isRegionalExam(board)){
+  const questions=regionalPaper(board,subject,form);
+  return <><section className="rounded-2xl border border-violet-100 bg-white p-4 shadow-sm"><h2 className="text-xl font-bold">Timed practice papers</h2>{selectForm(3)}<p className="mt-3 text-xs text-slate-600">These topic-based sets are original multiple-choice practice, not full or official board papers. Sets may share questions. Timing is suggested for practice.</p></section><FullMock key={subject+form} id={board+"-"+subject+"-"+form} title={subjectName(subject,board)+" · timed practice"} minutes={Math.max(20,Math.ceil(questions.length*1.5))} questions={questions} startLabel="Start timed practice" {...mockProps}/></>;
  }
  const school=subject as SchoolSubject,parts=["objective",...(schoolWritten(school,"theory").length?["theory"]:[]),...(schoolWritten(school,"practical").length?["practical"]:[])] as const;
  return <><section className="rounded-2xl border border-violet-100 bg-white p-4 shadow-sm"><h2 className="text-xl font-bold">Choose a practice paper</h2><div className="mt-3 grid gap-2 sm:grid-cols-3">{parts.map(p=><button key={p} onClick={()=>{if(p!==schoolPart)change(()=>{setSchoolPart(p as typeof schoolPart);setForm(0);});}} className={"rounded-xl border p-3 text-sm font-semibold capitalize "+(schoolPart===p?"border-violet-700 bg-violet-700 text-white":"border-slate-200")}>{p==="practical"?"Virtual practical":p}</button>)}</div>{schoolPart==="objective"&&selectForm(3)}<p className="mt-3 text-xs text-slate-600">Original educational practice. Timings and paper structure are not independently verified for this board.</p></section>
