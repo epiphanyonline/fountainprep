@@ -1,52 +1,83 @@
 import { mkdir,writeFile } from 'node:fs/promises';
-if(process.env.VERCEL_ENV!=='preview'||process.env.VERCEL_GIT_COMMIT_REF!=='preview/fountain-kids-voice-sample'||!process.env.FOUNTAIN_KIDS_VOICE_PILOT_KEY||process.env.FOUNTAIN_KIDS_VOICE_PILOT_KEY==='disabled') throw new Error('Requires dedicated preview branch and temporary pilot key');
-process.env.AI_GATEWAY_API_KEY=process.env.FOUNTAIN_KIDS_VOICE_PILOT_KEY;
+import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import ffmpeg from '@ffmpeg-installer/ffmpeg';
+if(process.env.VERCEL_ENV!=='preview'||process.env.VERCEL_GIT_COMMIT_REF!=='preview/fountain-kids-voice-sample'||!process.env.FOUNTAIN_KIDS_VOICE_BATCH_KEY||process.env.FOUNTAIN_KIDS_VOICE_BATCH_KEY==='disabled') throw new Error('Requires dedicated preview branch and temporary batch key');
+process.env.AI_GATEWAY_API_KEY=process.env.FOUNTAIN_KIDS_VOICE_BATCH_KEY;
 const {gateway}=await import('@ai-sdk/gateway');
 const {default:WebSocket}=await import('ws');
 const modelId='openai/gpt-realtime-mini';
 const model=gateway.experimental_realtime(modelId);
-let credentials;try{credentials=await gateway.experimental_realtime.getToken({model:modelId});}catch(e){throw new Error('Gateway token request failed ('+(Number(e?.statusCode)||'unknown')+')');}const {token,url}=credentials;
-const config=model.getWebSocketConfig({token,url});
-const chunks=[];
-const pcm=await new Promise((resolve,reject)=>{
- const ws=new WebSocket(config.url,config.protocols);
- let settled=false, seen=new Set(), count=0;
- const timeout=setTimeout(()=>end(new Error('Voice session timed out after events: '+[...seen].join(', '))),35000);
- function end(err,b){if(settled)return;settled=true;clearTimeout(timeout);try{ws.close()}catch{};err?reject(err):resolve(b)}
- const send=async event=>ws.send(JSON.stringify(await model.serializeClientEvent(event)));
- ws.on('open',async()=>{
-  console.log('Voice socket connected');
-  try{
-   await send({type:'conversation-item-create',item:{type:'text-message',role:'user',text:'Speak exactly as a calm early-years phonics teacher in British English: Listen. [hold a pure, nasal m sound for one second with your lips closed, not the letter name em, and no extra vowel.] Your turn. Moon. Stop. Do not speak the bracketed direction or add any words.'}});
-   await send({type:'response-create'});
-  }catch{end(new Error('Could not request speech'))}
- });
- ws.on('message',data=>{
-  try{
-   const raw=JSON.parse(data.toString());
-   const parsed=model.parseServerEvent(raw);
-   for(const e of Array.isArray(parsed)?parsed:[parsed]){
-    if(!e)continue;
-    if(!seen.has(e.type)){seen.add(e.type);console.log('Voice event:',String(e.type).replace(/[^a-z0-9_.-]/gi,''));}
-    if(e.type==='error')return end(new Error('Gateway rejected voice request'));
-    if(e.type==='audio-delta'){
-     const part=typeof e.delta==='string'?Buffer.from(e.delta,'base64'):Buffer.from(e.delta);
-     count+=part.length;if(count>640000)return end(new Error('Audio exceeds pilot length'));chunks.push(part);
+const wanted=JSON.parse(readFileSync(new URL('./keys.json',import.meta.url),'utf8'));
+if(!Array.isArray(wanted)||wanted.length>40||new Set(wanted).size!==wanted.length||wanted.some(k=>typeof k!=='string'||k.length>180||!(/^(text|sound)\|/.test(k))))throw new Error('Invalid finite recording list');
+if(spawnSync(ffmpeg.path,['-version'],{stdio:'ignore'}).status!==0)throw Error('MP3 encoder unavailable');
+const sounds={
+ m:'Hold the pure voiced nasal /m/ sound for about one second with lips closed, like the first sound in moon; no vowel, no letter name em.',
+ a:'Produce the short vowel /æ/, exactly the sound at the beginning of ant and middle of cat, not the letter name ay.',
+ s:'Hold a pure unvoiced hissing /s/ for about one second like the start of sun, without saying ess or suh.',
+ t:'Produce the brief unvoiced /t/ release at the start of tap, without a letter name or added uh sound.',
+ i:'Produce the short vowel /ɪ/ as at the beginning of ink and middle of sit, not eye or ee.',
+ n:'Hold the pure voiced nasal /n/ like the beginning of nest, tongue behind the upper teeth, no extra vowel or letter name en.'
+};
+const promptFor=k=>k.startsWith('sound|')?
+ 'You are recording one English phonics reference for a young learner. British English. '+sounds[k.slice(6)]+' Make the isolated sound once, then stop. No other words, explanation, greeting, or imitation of the letter name.':
+ 'Speak the following text exactly as a friendly, clear, gentle British English early years teacher. Take your time, but do not add any words, greetings, or explanations. Text: '+JSON.stringify(k.slice(5));
+async function generate(key){
+ const {token,url}=await gateway.experimental_realtime.getToken({model:modelId});
+ const config=model.getWebSocketConfig({token,url});
+ const chunks=[];
+ let transcript='';
+ const pcm=await new Promise((resolve,reject)=>{
+  const ws=new WebSocket(config.url,config.protocols);
+  let settled=false,count=0;
+  const timeout=setTimeout(()=>end(Error('Voice session timed out')),30000);
+  function end(err,b){if(settled)return;settled=true;clearTimeout(timeout);try{ws.close()}catch{};err?reject(err):resolve(b)}
+  const send=async event=>ws.send(JSON.stringify(await model.serializeClientEvent(event)));
+  ws.on('open',async()=>{
+   try{
+    await send({type:'conversation-item-create',item:{type:'text-message',role:'user',text:promptFor(key)}});
+    await send({type:'response-create'});
+   }catch{end(Error('Could not request speech'))}
+  });
+  ws.on('message',data=>{
+   try{
+    const raw=JSON.parse(data.toString());
+    const parsed=model.parseServerEvent(raw);
+    for(const e of Array.isArray(parsed)?parsed:[parsed]){
+     if(!e)continue;
+     if(e.type==='error')return end(Error('Gateway rejected voice request'));
+     if(e.type==='audio-transcript-delta'&&typeof e.delta==='string')transcript+=e.delta;
+     if(e.type==='audio-delta'){
+      const part=typeof e.delta==='string'?Buffer.from(e.delta,'base64'):Buffer.from(e.delta);
+      count+=part.length;if(count>576000)return end(Error('Audio exceeds pilot length'));chunks.push(part);
+     }
+     if(e.type==='response-done'){
+      const status=e.status??raw.response?.status;
+      if(status&&status!=='completed')return end(Error('Speech did not complete'));
+      const audio=Buffer.concat(chunks);if(audio.length<2400||audio.length%2)return end(Error('No valid PCM audio received'));end(null,audio);
+     }
     }
-    if(e.type==='response-done'){
-     const status=e.status??raw.response?.status;
-     if(status&&status!=='completed')return end(new Error('Speech did not complete'));
-     const audio=Buffer.concat(chunks);if(audio.length<2400||audio.length%2)return end(new Error('No valid PCM audio received'));end(null,audio);
-    }
-   }
-  }catch{end(new Error('Could not decode speech event'))}
+   }catch{end(Error('Could not decode voice event'))}
+  });
+  ws.on('error',()=>end(Error('Voice websocket unavailable')));
+  ws.on('close',()=>end(Error('Voice session closed early')));
  });
- ws.on('error',()=>end(new Error('Voice websocket unavailable')));
- ws.on('close',()=>end(new Error('Voice session closed early')));
-});
-const wav=Buffer.alloc(44+pcm.length);
-wav.write('RIFF',0);wav.writeUInt32LE(36+pcm.length,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(24000,24);wav.writeUInt32LE(48000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(pcm.length,40);pcm.copy(wav,44);
+ const encoded=spawnSync(ffmpeg.path,['-hide_banner','-loglevel','error','-f','s16le','-ar','24000','-ac','1','-i','pipe:0','-codec:a','libmp3lame','-b:a','32k','-f','mp3','pipe:1'],{input:pcm,maxBuffer:1024*1024});
+ if(encoded.status!==0||encoded.stdout.length<200)throw Error('MP3 encoding failed');
+ return {key,src:'data:audio/mpeg;base64,'+encoded.stdout.toString('base64'),seconds:pcm.length/48000,transcript:transcript.trim().slice(0,400),sha256:createHash('sha256').update(encoded.stdout).digest('hex')};
+}
+let cursor=0;const results=Array(wanted.length),failure=[];
+async function worker(){while(cursor<wanted.length){const i=cursor++;try{results[i]=await generate(wanted[i]);console.log('Recorded clip '+(i+1)+'/'+wanted.length);}catch{failure.push(wanted[i]);console.log('Recording failed for clip '+(i+1));}}}
+await Promise.all(Array.from({length:3},worker));
+const clips=results.filter(Boolean);
+if(!clips.length)throw Error('No voice clips were generated');
 await mkdir('dist',{recursive:true});
-await writeFile('dist/sample.wav',wav);
-await writeFile('dist/index.html',`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Fountain Kids voice pilot</title><style>body{font:18px system-ui;background:#f4efff;color:#27213f;margin:0;padding:25px}main{max-width:600px;margin:auto;background:white;border-radius:24px;padding:30px}h1{color:#5e2bae}b{font-size:80px;display:block;text-align:center;padding:20px;background:#f2eafa;border-radius:20px}audio{width:100%;margin-top:20px}p{line-height:1.5}</style><main><h1>Fountain Kids</h1><p>Grown-up review • GPT phonics sample</p><b>m</b><audio controls preload="none" src="/sample.wav"></audio><p>Listen for a held, closed-lip sound, without the letter name or an extra vowel. This is an unreviewed candidate, not yet part of the children's lessons.</p><p>Replay is free; no microphone, child data or further AI requests.</p></main></html>`);
-console.log('One GPT voice sample generated.');
+const parts=[];let part=[],size=0;
+for(const clip of clips){const bytes=JSON.stringify(clip).length;if(part.length&&size+bytes>90000){parts.push(part);part=[];size=0;}part.push(clip);size+=bytes;}
+if(part.length)parts.push(part);
+for(let i=0;i<parts.length;i++)await writeFile('dist/part-'+i+'.json',JSON.stringify(parts[i]));
+await writeFile('dist/index.json',JSON.stringify({model:modelId,count:clips.length,expected:wanted.length,parts:parts.length,failed:failure,clips:clips.map(({src,...meta})=>meta)}));
+const esc=s=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+await writeFile('dist/index.html','<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fountain Kids recordings</title><style>body{font:16px system-ui;background:#f4efff;margin:0;padding:22px;color:#292040}main{max-width:700px;margin:auto}h1{color:#5e2bae}article{background:white;border-radius:16px;padding:18px;margin:12px 0}audio{width:100%}small{color:#655c70}</style><main><h1>Fountain Kids voice recordings</h1><p>Grown-up review • opening three reading and maths days. These are candidates; check individual sounds before release. Replays use no AI credit.</p>'+clips.map(c=>'<article><h2>'+esc(c.key.startsWith('sound|')?'Sound: '+c.key.slice(6):c.key.slice(5))+'</h2><audio controls preload="none" src="'+c.src+'"></audio><small>'+c.seconds.toFixed(1)+' s · '+esc(c.transcript)+'</small></article>').join('')+'</main></html>');
+console.log('Completed '+clips.length+' of '+wanted.length+' fixed clips; '+failure.length+' failed.');

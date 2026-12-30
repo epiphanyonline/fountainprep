@@ -5,6 +5,7 @@
   "dependencies": {
     "@ai-sdk/gateway": "4.0.183",
     "zod": "4.3.6",
-    "ws": "8.18.3"
+    "ws": "8.18.3",
+    "@ffmpeg-installer/ffmpeg": "1.1.0"
   }
 }
