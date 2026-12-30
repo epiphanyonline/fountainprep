@@ -32,5 +32,16 @@ export function globalPurchasesEnabled(env:Env){
  return mode==="test"? Boolean(env.STRIPE_SECRET_KEY?.match(/^(sk|rk)_test_/)):mode==="live"&&env.FOUNTAIN_GLOBAL_LIVE_PURCHASES_ENABLED==="true"&&env.FOUNTAIN_GLOBAL_STRIPE_EVENTS_VERIFIED==="true"&&globalPortalLiveEnabled(env)&&Boolean(env.STRIPE_SECRET_KEY?.match(/^(sk|rk)_live_/));
 }
 
+/** One fixed live order for the single approved pilot administrator. Public checkout remains closed. */
+export function globalAdminCheckoutPilot(env:Env,user:{id:string;admin:boolean},now=Date.now()):string|null{
+ if(globalWalletMode(env)!=="live"||globalPurchasesEnabled(env)||!globalPortalLiveEnabled(env)||!user.admin||!env.STRIPE_SECRET_KEY?.match(/^(sk|rk)_live_/))return null;
+ const allowlist=(env.FOUNTAIN_GLOBAL_PILOT_USERS??"").split(",").map(v=>v.trim()).filter(Boolean);
+ if(allowlist.length!==1||!globalUserAllowed(user.id,allowlist[0]))return null;
+ const [order,deadline,...extra]=(env.FOUNTAIN_GLOBAL_LIVE_CHECKOUT_PILOT_ORDER??"").split("|");
+ const expiry=Date.parse(deadline??"");
+ if(extra.length||!(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(order))||!Number.isFinite(expiry)||expiry<=now||expiry-now>48*60*60*1000)return null;
+ return order;
+}
+
 /** Paid audio feedback is separately gated until real audio is verified. */
 export function globalAudioEnabled(env:Env){return globalPortalLiveEnabled(env)&&(globalWalletMode(env)!=="live"||env.FOUNTAIN_GLOBAL_PUBLIC_AUDIO_ENABLED==="true");}

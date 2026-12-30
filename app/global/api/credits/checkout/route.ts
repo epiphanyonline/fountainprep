@@ -1,6 +1,6 @@
 import {stripe} from "@/app/lib/stripe";
 import {globalApiUser,globalReply} from "../../../access";
-import {globalWalletMode,globalPurchasesEnabled,safeGlobalOrigin} from "@/features/ai-tutor/globalPolicy";
+import {globalWalletMode,globalPurchasesEnabled,globalAdminCheckoutPilot,safeGlobalOrigin} from "@/features/ai-tutor/globalPolicy";
 import {acceptedCreditTerms,CREDIT_TERMS_VERSION} from "../../../purchaseTerms";
 import {creditPack,PAYMENT_TYPE,validUuid} from "../../../creditPacks";
 import {readCapacity,sharedCapacityAvailable} from "../../../launchSafeguards";
@@ -8,14 +8,16 @@ import {readSmallJson} from "@/features/ai-tutor/unifiedMemoryBoundary";
 export const dynamic="force-dynamic";
 export async function POST(request:Request){
  const mode=globalWalletMode(process.env);
- if(!mode||!globalPurchasesEnabled(process.env))return globalReply(503,{error:"purchases_unavailable"});
+ if(!mode)return globalReply(503,{error:"purchases_unavailable"});
  if(!safeGlobalOrigin(request))return globalReply(403,{error:"origin"});
  const user=await globalApiUser(request);if(!user)return globalReply(403,{error:"not_authorised"});
+ const pilotOrder=globalAdminCheckoutPilot(process.env,user);
+ if(!globalPurchasesEnabled(process.env)&&!pilotOrder)return globalReply(503,{error:"purchases_unavailable"});
  try{
    const body=await readSmallJson(request) as {pack?:unknown;requestId?:unknown},pack=creditPack(body?.pack);
-   if(!pack||!validUuid(body?.requestId))return globalReply(400,{error:"invalid_pack"});
+   if(!pack||!validUuid(body?.requestId)||pilotOrder&&pack.id!=="starter")return globalReply(400,{error:"invalid_pack"});
    if(!acceptedCreditTerms(body))return globalReply(400,{error:"purchase_terms_required"});
-   const id=body.requestId;
+   const id=pilotOrder??body.requestId; // Pilot order is fixed server-side, independent of client retries.
    const capacity=await readCapacity(user,mode);
    if(!capacity||!sharedCapacityAvailable(capacity))return globalReply(503,{error:"capacity_unavailable"});
    const {data:init,error:initError}=await user.db.rpc("fountain_global_init_wallet",{p_user_id:user.id,p_environment:mode});
