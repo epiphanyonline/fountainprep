@@ -22,7 +22,7 @@ const sounds={
 };
 const promptFor=k=>k.startsWith('sound|')?
  'You are recording one English phonics reference for a young learner. British English. '+sounds[k.slice(6)]+' Make the isolated sound once, then stop. No other words, explanation, greeting, or imitation of the letter name.':
- 'Speak the following text exactly as a friendly, clear, gentle British English early years teacher. Take your time, but do not add any words, greetings, or explanations. Text: '+JSON.stringify(k.slice(5));
+ 'Record the following text verbatim, once, as naturally spoken British English at a normal pace. No stretching, no repetitions, no other speech: '+JSON.stringify(k.slice(5));
 async function generate(key){
  const {token,url}=await gateway.experimental_realtime.getToken({model:modelId});
  const config=model.getWebSocketConfig({token,url});
@@ -36,6 +36,7 @@ async function generate(key){
   const send=async event=>ws.send(JSON.stringify(await model.serializeClientEvent(event)));
   ws.on('open',async()=>{
    try{
+    await send({type:'session-update',config:{instructions:'You are a professional voice recording engine, not a conversational assistant. Produce exactly the requested spoken recording, once, no acknowledgement, no preface, no extra sounds, no signoff. British English, natural clear pace. Do not speak stage directions.',turnDetection:{type:'disabled'}}});
     await send({type:'conversation-item-create',item:{type:'text-message',role:'user',text:promptFor(key)}});
     await send({type:'response-create'});
    }catch{end(Error('Could not request speech'))}
