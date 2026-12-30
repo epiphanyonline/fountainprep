@@ -1,5 +1,6 @@
 import {roles,extraQuestions,roleGuidance,generalQuestions,generalGuidance} from "./questions";
-type Pair=readonly [question:string,guidance:string];
+import {expandedCareerQuestions,customCareerId,type InterviewPair} from "./interviewCareers";
+type Pair=InterviewPair;
 const further:readonly (readonly Pair[])[]=[
 [
  ["A dashboard shows revenue rising while profit falls. How would you investigate?","Validate both metric definitions; segment price, cost and mix, compare period cut-offs, and explain drivers with evidence."],
@@ -187,10 +188,14 @@ const competency:readonly Pair[]=[
  ["What development area are you working on?","State a genuine relevant development area, current steps and evidence of progress."]
 ];
 export function roleInterviewBank(role:number):Pair[]{
+ if(role===customCareerId)return [...competencyInterviewBank];
+ const expanded=expandedCareerQuestions(role);if(expanded)return expanded;
+ if(!roles[role])return [];
  return [...roles[role].slice(1).map((q,i)=>[q,roleGuidance[role][i]] as Pair),[extraQuestions[role][0],extraQuestions[role][1]],[extraQuestions[role][2],extraQuestions[role][3]],...further[role]];
 }
 export const competencyInterviewBank:Pair[]=[...generalQuestions.map((q,i)=>[q,generalGuidance[i]] as Pair),...competency];
 export function interviewPool(role:number,mode:string,experienced:boolean):Pair[]{
+ if(role===customCareerId)return [...competencyInterviewBank];
  const technical=roleInterviewBank(role);
  if(mode==="technical")return technical;
  if(mode==="competency")return competencyInterviewBank;
