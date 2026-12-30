@@ -5,20 +5,43 @@ import {allKidsLessons} from "./lessons";
 import {kidsDemoDocument,kidsPlayDocument} from "./lessonDocument";
 import GlobalHome from "../GlobalHome";
 import {readFileSync} from "node:fs";
-describe("Fountain Kids introductory MVP",()=>{
- it("contains two coherent ten-lesson pathways with 100 validated unique activities",()=>{
-  expect(kidsCatalogue).toHaveLength(20);
-  expect(new Set(kidsCatalogue.map(l=>l.id)).size).toBe(20);
-  expect(allKidsLessons.flatMap(l=>l.activities)).toHaveLength(100);
+describe("Fountain Kids 30-day curriculum",()=>{
+ it("contains two coherent thirty-day pathways with genuine reading and arithmetic practice",()=>{
+  expect(kidsCatalogue).toHaveLength(60);
+  expect(new Set(kidsCatalogue.map(l=>l.id)).size).toBe(60);
+  expect(allKidsLessons.flatMap(l=>l.activities).length).toBeGreaterThan(500);
   for(const lesson of allKidsLessons){
-   expect(lesson.activities).toHaveLength(5);
+   expect(lesson.activities.length).toBeGreaterThanOrEqual(7);
    for(const a of lesson.activities){
     expect(a.prompt).toBeTruthy();expect(a.hint).toBeTruthy();
     expect(a.choices[a.answer]).toBeDefined();expect(new Set(a.choices).size).toBe(a.choices.length);
    }
   }
-  expect(kidsLesson("reading-11")).toBeUndefined();
+  expect(kidsLesson("reading-31")).toBeUndefined();
   expect(kidsLesson("constructor")).toBeUndefined();
+  expect(allKidsLessons.find(l=>l.id==="reading-30")!.activities.some(a=>a.independent&&a.visual.includes("."))).toBe(true);
+  expect(allKidsLessons.find(l=>l.id==="maths-30")!.activities.filter(a=>a.visual.includes("×")).length).toBe(4);
+  expect(allKidsLessons.filter(l=>l.track==="reading").flatMap(l=>l.activities).some(a=>/barks|quack\?|rhymes with/i.test(a.prompt))).toBe(false);
+ });
+ it("introduces sounds before independent decoding and checks operation results",()=>{
+  const known=new Set<string>();
+  for(const lesson of allKidsLessons.filter(l=>l.track==="reading")){
+   for(const a of lesson.activities){
+    if(a.oral&&a.prompt==="Look at the letter. Say its sound.") known.add(a.visual);
+    if(a.tiles)for(const tile of a.tiles)expect(known.has(tile),lesson.id+" "+a.visual+" "+tile).toBe(true);
+    if(a.oral&&a.prompt==="Read aloud.")for(const word of a.visual.toLowerCase().match(/[a-z]+/g)??[]){
+     if(word==="a"||word==="has")continue; // explicitly modelled exception words
+     for(const tile of word.match(/ck|qu|sh|ch|th|ng|[a-z]/g)??[])expect(known.has(tile),lesson.id+" "+word+" "+tile).toBe(true);
+    }
+   }
+  }
+  for(const lesson of allKidsLessons.filter(l=>l.track==="maths")){
+   for(const a of lesson.activities){
+    const m=a.visual.match(/^(\d+) ([+−×]) (\d+) = \?$/);
+    if(m){const left=Number(m[1]),right=Number(m[3]),result=m[2]==="+"?left+right:m[2]==="−"?left-right:left*right;expect(Number(a.choices[a.answer]),lesson.id+" "+a.visual).toBe(result);}
+    if(a.groups&&a.visual.includes("groups of"))expect(Number(a.choices[a.answer])).toBe(a.groups.reduce((x,y)=>x+y,0));
+   }
+  }
  });
  it("gates production entry independently and only enables free demo on the preview branch",()=>{
   expect(kidsEnabled({})).toBe(false);
@@ -50,6 +73,10 @@ describe("Fountain Kids introductory MVP",()=>{
   expect(sql).toContain("gateway_cost_usd=0");
   expect(sql).toContain("enable row level security");
   expect(sql).toContain("revoke all on function");
+  const expanded=readFileSync("docs/ai-tutor/fountain-kids-30-day.sql","utf8");
+  expect(expanded.match(/\[12\]\[0-9\]\|30/g)).toHaveLength(2);
+  expect(expanded).toContain("already_unlocked");
+  expect(expanded).toContain("security invoker");
  });
 });
 
@@ -72,13 +99,13 @@ describe("interactive lesson runtime",()=>{
    get("next").click();
    lesson.activities.forEach((a,j)=>{
     expect(get("question").textContent).toBe(a.prompt);
-    if(a.count){get("visual").children[0].click();expect(get("feedback").textContent).toContain("Counted 1");}
+    if(a.count&&a.visual){get("visual").children[0].click();expect(get("feedback").textContent).toContain("Counted 1");}
     if(j===0){get("options").children.find((_,i)=>i!==a.answer)!.click();expect(get("feedback").textContent).toContain("Good try!");}
     get("options").children[a.answer].click();
     expect(get("feedback").textContent).toContain("Great work!");
     get("next").click();
    });
-   expect(get("score").textContent).toBe("First-try answers: 4 of 5.");
+   expect(get("score").textContent).toContain("First-try activities: "+(lesson.activities.length-1)+" of "+lesson.activities.length+".");
    get("repeat").click();
    expect(get("question").textContent).toBe(lesson.activities[0].prompt);
   }
