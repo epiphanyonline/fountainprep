@@ -23,9 +23,11 @@ import GlobalLanguageCentre from "./GlobalLanguageCentre";
 import FinancialLiteracyCentre from "./FinancialLiteracyCentre";
 import FinanceQuestionPage from "./FinanceQuestionPage";
 import LiveTutorCentre from "./LiveTutorCentre";
+import KidsParentPortal from "./kids/KidsParentPortal";
+import {kidsEnabled} from "./kids/catalogue";
 export const dynamic="force-dynamic";
 export const metadata:Metadata={title:"Fountain Prep Global",robots:{index:false,follow:false}};
-export default async function GlobalPage({searchParams}:{searchParams:Promise<{learn?:string;language?:string;role?:string;track?:string;subject?:string;stage?:string;board?:string;topic?:string;level?:string;goal?:string;session_id?:string;cancelled?:string;country?:string}>}){
+export default async function GlobalPage({searchParams}:{searchParams:Promise<{learn?:string;language?:string;role?:string;track?:string;subject?:string;stage?:string;board?:string;topic?:string;level?:string;goal?:string;session_id?:string;cancelled?:string;country?:string;kidsStatus?:string}>}){
   if(!globalPortalEnabled(process.env))notFound();
   const mode=globalWalletMode(process.env),preview=mode==="test";
   const params=await searchParams;
@@ -36,8 +38,10 @@ export default async function GlobalPage({searchParams}:{searchParams:Promise<{l
   if(mode&&learn==="human")return <LiveTutorCentre release/>;
   if(mode&&!learn)return <GlobalHome mode={mode} aiAvailable={preview||globalPortalLiveEnabled(process.env)}/>;
   const user=await globalPageUser();
+  if(learn==="kids"&&(!mode||!kidsEnabled(process.env)))notFound();
   if(!user)return <main className="mx-auto max-w-xl px-5 py-16"><h1 className="text-2xl font-bold text-violet-950">{mode?"Continue your learning journey":"Fountain Prep Global"}</h1><p className="my-4 text-sm text-slate-600">{preview?"Private preview for authorised administrators.":mode?"Sign in with an adult learner or parent account and confirm your email. Adult or parent/guardian acknowledgement is required.":"Private pilot. Access is limited to the authorised Fountain Prep administrator."}</p><PilotSession release={!!mode} preview={preview} returnTo={returnTo}/></main>;
   if(mode&&!await acknowledged(user,mode))return <LearningAccess preview={preview}/>;
+  if(learn==="kids"&&mode)return <KidsParentPortal user={user} mode={mode} status={params.kidsStatus}/>;
   const header=<><div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 py-2"><Link href="/global" className="text-sm font-semibold text-violet-900">Fountain Prep Global</Link>{mode?<CreditBalanceLink/>:<PilotSession active/>}</div>{mode&&<CreditGateNotice header/>}<AccountProgressPanel/></>;
   const wrap=(content:React.ReactNode)=><ProgressProvider><div className="global-learning">{learn==="credits"?content:<CreditAccessProvider>{content}</CreditAccessProvider>}</div></ProgressProvider>;
   if(learn==="credits"&&mode)return wrap(<><CreditWallet sessionId={typeof session_id==="string"?session_id:undefined} cancelled={cancelled==="1"} preview={preview}/></>);

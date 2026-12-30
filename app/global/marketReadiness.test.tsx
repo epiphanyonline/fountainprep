@@ -11,11 +11,12 @@ import {jambPaper,subjectBank} from "./mockBank";
 import {validateUnifiedChat} from "@/features/ai-tutor/unifiedConversation";
 import {expandedAcademic} from "./curriculum";
 describe("global pilot learning scope",()=>{
- it("has exactly six navigable areas and retains brand heading",()=>{
-  expect(globalDestinations.map(x=>x.title)).toEqual(["Exam Preparation Centre","Job Interview Preparation","Learn a Language","Financial Literacy Centre","Live 1 to 1 Tutors","Academic Support"]);
+ it("retains six established areas and a separately gated Fountain Kids destination",()=>{
+  expect(globalDestinations.map(x=>x.title)).toEqual(["Exam Preparation Centre","Job Interview Preparation","Learn a Language","Financial Literacy Centre","Live 1 to 1 Tutors","Academic Support","Fountain Kids"]);
   const html=renderToStaticMarkup(<GlobalHome/>);
   expect(html).toContain("The Learning Partner for Families Around the World.");
-  for(const x of globalDestinations)expect(html).toContain(x.title);
+  for(const x of globalDestinations.filter(x=>x.href!=="/global?learn=kids"))expect(html).toContain(x.title);
+  expect(html).not.toContain("Fountain Kids");
  });
  it("catalogues the real finance courses",()=>{
   const count=financeCatalogue.flatMap(c=>c.units.flatMap(u=>u.lessons)).length;
