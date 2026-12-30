@@ -1,8 +1,21 @@
 {
-  "crons": [
+  "framework": null,
+  "buildCommand": "node scripts/kids-voice-pilot/generate.mjs",
+  "installCommand": "npm install --prefix scripts/kids-voice-pilot --ignore-scripts --no-audit --no-fund",
+  "outputDirectory": "dist",
+  "headers": [
     {
-      "path": "/api/cron/send-lesson-reminders",
-      "schedule": "0 7 * * *"
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "microphone=(), camera=(), geolocation=()"
+        }
+      ]
     }
   ]
 }
