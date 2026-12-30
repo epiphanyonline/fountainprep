@@ -52,3 +52,35 @@ describe("Fountain Kids introductory MVP",()=>{
   expect(sql).toContain("revoke all on function");
  });
 });
+
+describe("interactive lesson runtime",()=>{
+ it("executes the learning script, counts, corrects a wrong answer, completes and restarts",async()=>{
+  const {runInNewContext}=await import("node:vm");
+  class El{
+   textContent="";className="";disabled=false;type="";style:Record<string,string>={};attributes:Record<string,string>={};children:El[]=[];handlers:Record<string,()=>void>={};
+   classList={add:(v:string)=>{this.className+=" "+v;},remove:(v:string)=>{this.className=this.className.split(" ").filter(x=>x!==v).join(" ");}};
+   setAttribute(k:string,v:string){this.attributes[k]=v;}getAttribute(k:string){return this.attributes[k];}removeAttribute(k:string){delete this.attributes[k];}
+   addEventListener(k:string,h:()=>void){this.handlers[k]=h;}click(){if(!this.disabled)this.handlers.click?.();}
+   replaceChildren(){this.children=[];this.textContent="";}append(v:El){this.children.push(v);}querySelectorAll(){return this.children;}focus(){}
+  }
+  for(const lesson of allKidsLessons){
+   const html=await kidsPlayDocument(lesson.id,true).text();
+   const script=html.match(/<script nonce="[^"]+">([\s\S]*?)<\/script>/)?.[1];
+   expect(script).toBeTruthy();
+   const elements=new Map<string,El>();const get=(id:string)=>{if(!elements.has(id))elements.set(id,new El());return elements.get(id)!;};
+   runInNewContext(script!,{document:{getElementById:get,createElement:()=>new El(),querySelector:()=>get("progress")},window:{addEventListener:()=>{}}});
+   get("next").click();
+   lesson.activities.forEach((a,j)=>{
+    expect(get("question").textContent).toBe(a.prompt);
+    if(a.count){get("visual").children[0].click();expect(get("feedback").textContent).toContain("Counted 1");}
+    if(j===0){get("options").children.find((_,i)=>i!==a.answer)!.click();expect(get("feedback").textContent).toContain("Good try!");}
+    get("options").children[a.answer].click();
+    expect(get("feedback").textContent).toContain("Great work!");
+    get("next").click();
+   });
+   expect(get("score").textContent).toBe("First-try answers: 4 of 5.");
+   get("repeat").click();
+   expect(get("question").textContent).toBe(lesson.activities[0].prompt);
+  }
+ });
+});

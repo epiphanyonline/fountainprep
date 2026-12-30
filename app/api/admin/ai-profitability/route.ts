@@ -13,6 +13,7 @@ export async function GET(request:Request){
  const environment=new URL(request.url).searchParams.get("environment")==="test"?"test":"live";
  const result=await db.rpc("fountain_global_profitability",{p_environment:environment});
  if(result.error||!result.data)return reply(503,{error:"Finance data unavailable"});
- return reply(200,{environment,totals:result.data});
+ const kids=await db.from("fountain_kids_unlocks").select("lesson_id",{head:true,count:"exact"}).eq("environment",environment);
+ return reply(200,{environment,totals:{...result.data,kidsUnlocks:kids.error?null:kids.count}});
  }catch{return reply(503,{error:"Finance data unavailable"});}
 }

@@ -5,7 +5,7 @@ import {kidsParentAllowed,type KidsParent} from "./access";
 import {readCapacity,sharedCapacityAvailable,usableCredits} from "../launchSafeguards";
 import {globalPurchasesEnabled,globalPortalLiveEnabled} from "@/features/ai-tutor/globalPolicy";
 const notices:Record<string,string>={
- unavailable:"Lesson access is temporarily unavailable. No new credit was requested by this page. Check your wallet or try again.",
+ unavailable:"We could not confirm this unlock. Refresh your lesson list and wallet. Repeating the same unlock will not deduct another credit.",
  confirm:"Please confirm that you are the supervising parent or guardian before unlocking a lesson.",
  balance:"This lesson could not be unlocked. Check your shared credit balance and usage limits before trying again."
 };
