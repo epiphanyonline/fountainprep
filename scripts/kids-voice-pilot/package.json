@@ -4,6 +4,7 @@
   "type": "module",
   "dependencies": {
     "@ai-sdk/gateway": "4.0.183",
-    "zod": "4.3.6"
+    "zod": "4.3.6",
+    "ws": "8.18.3"
   }
 }

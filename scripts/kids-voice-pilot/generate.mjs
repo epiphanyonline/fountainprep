@@ -2,6 +2,7 @@ import { mkdir,writeFile } from 'node:fs/promises';
 if(process.env.VERCEL_ENV!=='preview'||process.env.VERCEL_GIT_COMMIT_REF!=='preview/fountain-kids-voice-sample'||!process.env.FOUNTAIN_KIDS_VOICE_PILOT_KEY||process.env.FOUNTAIN_KIDS_VOICE_PILOT_KEY==='disabled') throw new Error('Requires dedicated preview branch and temporary pilot key');
 process.env.AI_GATEWAY_API_KEY=process.env.FOUNTAIN_KIDS_VOICE_PILOT_KEY;
 const {gateway}=await import('@ai-sdk/gateway');
+const {default:WebSocket}=await import('ws');
 const modelId='openai/gpt-realtime-mini';
 const model=gateway.experimental_realtime(modelId);
 let credentials;try{credentials=await gateway.experimental_realtime.getToken({model:modelId});}catch(e){throw new Error('Gateway token request failed ('+(Number(e?.statusCode)||'unknown')+')');}const {token,url}=credentials;
@@ -9,25 +10,39 @@ const config=model.getWebSocketConfig({token,url});
 const chunks=[];
 const pcm=await new Promise((resolve,reject)=>{
  const ws=new WebSocket(config.url,config.protocols);
- let settled=false;
- const timeout=setTimeout(()=>end(new Error('Voice session timed out')),25000);
+ let settled=false, seen=new Set(), count=0;
+ const timeout=setTimeout(()=>end(new Error('Voice session timed out after events: '+[...seen].join(', '))),35000);
  function end(err,b){if(settled)return;settled=true;clearTimeout(timeout);try{ws.close()}catch{};err?reject(err):resolve(b)}
- ws.addEventListener('open',async()=>{
+ const send=async event=>ws.send(JSON.stringify(await model.serializeClientEvent(event)));
+ ws.on('open',async()=>{
+  console.log('Voice socket connected');
   try{
-   ws.send(JSON.stringify(await model.serializeClientEvent({type:'conversation-item-create',item:{type:'text-message',role:'user',text:'You are a calm early years phonics teacher with British English pronunciation. Speak precisely the following: Listen. [hold the pure nasal /m/ sound for one second, lips closed; do not say the name em, do not append uh or any vowel]. Your turn. Moon. Stop. The bracketed direction is not spoken. Use a gentle, unhurried voice. No other speech.'}})));
-   ws.send(JSON.stringify({type:'response.create',response:{output_modalities:['audio'],max_output_tokens:160,audio:{output:{format:{type:'audio/pcm',rate:24000},voice:'alloy'}}}}));
+   await send({type:'conversation-item-create',item:{type:'text-message',role:'user',text:'Speak exactly as a calm early-years phonics teacher in British English: Listen. [hold a pure, nasal m sound for one second with your lips closed, not the letter name em, and no extra vowel.] Your turn. Moon. Stop. Do not speak the bracketed direction or add any words.'}});
+   await send({type:'response-create'});
   }catch{end(new Error('Could not request speech'))}
  });
- ws.addEventListener('message',async e=>{
+ ws.on('message',data=>{
   try{
-   const event=JSON.parse(typeof e.data==='string'?e.data:await e.data.text());
-   if(event.type==='error')return end(new Error('Gateway rejected voice request'));
-   if(event.type==='response.output_audio.delta'||event.type==='response.audio.delta'){chunks.push(Buffer.from(event.delta,'base64'));if(chunks.reduce((n,c)=>n+c.length,0)>480000)return end(new Error('Audio exceeds pilot length'))}
-   if(event.type==='response.done'){if(event.response?.status!=='completed')return end(new Error('Speech not completed'));const audio=Buffer.concat(chunks);if(audio.length<2400||audio.length%2) return end(new Error('No valid PCM audio received'));end(null,audio)}
+   const raw=JSON.parse(data.toString());
+   const parsed=model.parseServerEvent(raw);
+   for(const e of Array.isArray(parsed)?parsed:[parsed]){
+    if(!e)continue;
+    if(!seen.has(e.type)){seen.add(e.type);console.log('Voice event:',String(e.type).replace(/[^a-z0-9_.-]/gi,''));}
+    if(e.type==='error')return end(new Error('Gateway rejected voice request'));
+    if(e.type==='audio-delta'){
+     const part=typeof e.delta==='string'?Buffer.from(e.delta,'base64'):Buffer.from(e.delta);
+     count+=part.length;if(count>640000)return end(new Error('Audio exceeds pilot length'));chunks.push(part);
+    }
+    if(e.type==='response-done'){
+     const status=e.status??raw.response?.status;
+     if(status&&status!=='completed')return end(new Error('Speech did not complete'));
+     const audio=Buffer.concat(chunks);if(audio.length<2400||audio.length%2)return end(new Error('No valid PCM audio received'));end(null,audio);
+    }
+   }
   }catch{end(new Error('Could not decode speech event'))}
  });
- ws.addEventListener('error',()=>end(new Error('Voice websocket unavailable')));
- ws.addEventListener('close',()=>end(new Error('Voice session closed early')));
+ ws.on('error',()=>end(new Error('Voice websocket unavailable')));
+ ws.on('close',()=>end(new Error('Voice session closed early')));
 });
 const wav=Buffer.alloc(44+pcm.length);
 wav.write('RIFF',0);wav.writeUInt32LE(36+pcm.length,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(24000,24);wav.writeUInt32LE(48000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(pcm.length,40);pcm.copy(wav,44);
