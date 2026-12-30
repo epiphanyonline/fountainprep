@@ -21,7 +21,7 @@ export default function MockTaskFeedback({board,subject,skill,prompt,answer}:{bo
    const content=JSON.stringify({exam:board,task:prompt,response:answer,request:"Give specific constructive feedback and model reasoning; no official grade. For speaking notes do not judge pronunciation or fluency."});
    if(content.length>4200)throw Error("This answer exceeds the review limit. Try a shorter practice response.");
    const r=await fetch("/global/api/chat",{method:"POST",signal:c.signal,headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({context,mode:"teach",topic,depth:"deep",...(examContext?{examContext}:{}),messages:[{role:"user",content}]})});
-   if(r.status===429)throw Error("Not enough trial credits or daily allowance.");
+   if(r.status===429)throw Error("Not enough credits or daily allowance.");
    if(!r.ok)throw Error("AI review is unavailable. Your written response remains available.");
    const result=await r.json();if(result.status!=="answered"||typeof result.response!=="string"||!result.live)throw Error("No live review returned.");
    setFeedback(result.response);
@@ -29,7 +29,7 @@ export default function MockTaskFeedback({board,subject,skill,prompt,answer}:{bo
   finally{if(pending.current===c){pending.current=null;setBusy(false);}}
  }
  return <div className="mt-3">
-  {feedback?<div className="whitespace-pre-wrap rounded-lg border border-violet-200 bg-violet-50 p-3 text-sm"><strong>AYO practice feedback</strong><p className="mt-2">{feedback}</p><p className="mt-2 text-xs text-slate-600">Informal AI feedback, not a certified examiner score.</p></div>:<button disabled={busy||!answer.trim()} className="rounded-lg bg-violet-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50" onClick={()=>void request()}>{busy?"Reviewing…":"Get detailed AI feedback · 2 trial credits"}</button>}
+  {feedback?<div className="whitespace-pre-wrap rounded-lg border border-violet-200 bg-violet-50 p-3 text-sm"><strong>AYO practice feedback</strong><p className="mt-2">{feedback}</p><p className="mt-2 text-xs text-slate-600">Informal AI feedback, not a certified examiner score.</p></div>:<button disabled={busy||!answer.trim()} className="rounded-lg bg-violet-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50" onClick={()=>void request()}>{busy?"Reviewing…":"Get detailed AI feedback · 2 credits"}</button>}
   {busy&&<button className="ml-2 text-sm underline" onClick={()=>pending.current?.abort()}>Cancel</button>}
   {!!error&&<p role="alert" className="mt-2 text-sm text-amber-900">{error}</p>}
  </div>;

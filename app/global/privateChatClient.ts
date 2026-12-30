@@ -8,8 +8,8 @@ export async function requestPrivateChat({context,mode,topic,messages,signal,onP
  if(!token)throw Error("Please sign in again.");
  signal.throwIfAborted();
  const response=await fetch("/global/api/chat",{method:"POST",cache:"no-store",signal,headers:{"Content-Type":"application/json",Authorization:"Bearer "+token,...(onProgress?{Accept:UNIFIED_STREAM_TYPE}:{})},body:JSON.stringify({context,mode,depth,topic,messages,...(context.kind==="language"&&languageLevel?{languageLevel}:{})})});
- if(response.status===429)throw Error("Your daily trial allowance has been reached. Free practice remains available.");
- if(response.status===403)throw Error("Your private pilot session has expired. Sign in again.");
+ if(response.status===429)throw Error("Not enough credits or your usage limit has been reached. Open My credits to top up or continue free practice.");
+ if(response.status===403)throw Error("Your learning session has expired. Sign in again.");
  if(!response.ok)throw Error("Live AI is temporarily unavailable. Please try again.");
  if(onProgress)return readUnifiedReply(response,{context:contextKey(context),mode},onProgress,GLOBAL_CHAT_LIMITS.responseChars);
  const result=await response.json();

@@ -1,0 +1,44 @@
+import {stripe} from "@/app/lib/stripe";
+import {globalApiUser,globalReply} from "../../../access";
+import {globalWalletMode,globalPurchasesEnabled,safeGlobalOrigin} from "@/features/ai-tutor/globalPolicy";
+import {creditPack,PAYMENT_TYPE,validUuid} from "../../../creditPacks";
+import {readSmallJson} from "@/features/ai-tutor/unifiedMemoryBoundary";
+export const dynamic="force-dynamic";
+export async function POST(request:Request){
+ const mode=globalWalletMode(process.env);
+ if(!mode||!globalPurchasesEnabled(process.env))return globalReply(503,{error:"purchases_unavailable"});
+ if(!safeGlobalOrigin(request))return globalReply(403,{error:"origin"});
+ const user=await globalApiUser(request);if(!user)return globalReply(403,{error:"not_authorised"});
+ try{
+   const body=await readSmallJson(request) as {pack?:unknown;requestId?:unknown},pack=creditPack(body?.pack);
+   if(!pack||!validUuid(body?.requestId))return globalReply(400,{error:"invalid_pack"});
+   const id=body.requestId;
+   const {data:init,error:initError}=await user.db.rpc("fountain_global_init_wallet",{p_user_id:user.id,p_environment:mode});
+   if(initError||init!==true)return globalReply(503,{error:"wallet_unavailable"});
+   const {data:wallet,error:walletError}=await user.db.from("fountain_global_wallets").select("review_required").eq("environment",mode).eq("user_id",user.id).single();
+   if(walletError||!wallet||wallet.review_required)return globalReply(409,{error:"wallet_review"});
+   const {error:insertError}=await user.db.from("fountain_global_credit_orders").upsert({id,user_id:user.id,environment:mode,pack:pack.id,credits:pack.credits,amount_pence:pack.amount},{onConflict:"id",ignoreDuplicates:true});
+   if(insertError)return globalReply(503,{error:"checkout_unavailable"});
+   const {data:order,error}=await user.db.from("fountain_global_credit_orders").select("id,pack,status,stripe_session_id,created_at").eq("id",id).eq("environment",mode).eq("user_id",user.id).single();
+   if(error||!order||order.pack!==pack.id||order.status!=="pending")return globalReply(409,{error:"checkout_not_pending"});
+   if(order.stripe_session_id){
+     const previous=await stripe.checkout.sessions.retrieve(order.stripe_session_id);
+     if(previous.status==="open"&&previous.payment_status==="unpaid"&&previous.url&&previous.livemode===(mode==="live")&&previous.metadata?.order_id===id&&previous.metadata?.user_id===user.id)return globalReply(200,{url:previous.url});
+     return globalReply(409,{error:"checkout_not_pending"});
+   }
+   // Do not reuse a Stripe idempotency key after its minimum retention window.
+   if(Date.now()-Date.parse(order.created_at)>20*60000)return globalReply(409,{error:"checkout_not_pending"});
+   const origin=new URL(request.url).origin;
+   const metadata={payment_type:PAYMENT_TYPE,user_id:user.id,order_id:id,pack:pack.id,environment:mode};
+   const session=await stripe.checkout.sessions.create({
+     mode:"payment",payment_method_types:["card"],client_reference_id:user.id,customer_email:user.email,
+     success_url:origin+"/global?learn=credits&session_id={CHECKOUT_SESSION_ID}",cancel_url:origin+"/global?learn=credits&cancelled=1",
+     line_items:[{quantity:1,price_data:{currency:"gbp",unit_amount:pack.amount,product_data:{name:"Fountain Prep · "+pack.label,description:"One-time AI learning credit pack. Live tutoring is separate."}}}],
+     metadata,payment_intent_data:{metadata},expires_at:Math.floor(Date.parse(order.created_at)/1000)+3600,
+   },{idempotencyKey:"fountain-credit-"+mode+"-"+id});
+   if(!session.url||session.livemode!==(mode==="live"))return globalReply(503,{error:"checkout_unavailable"});
+   const {data:linked,error:linkError}=await user.db.from("fountain_global_credit_orders").update({stripe_session_id:session.id}).eq("id",id).eq("user_id",user.id).eq("environment",mode).eq("status","pending").select("id").single();
+   if(linkError||!linked)return globalReply(503,{error:"checkout_unavailable"});
+   return globalReply(200,{url:session.url});
+ }catch{return globalReply(503,{error:"checkout_unavailable"});}
+}

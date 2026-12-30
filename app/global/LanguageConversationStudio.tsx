@@ -18,6 +18,6 @@ export default function LanguageConversationStudio({language,level,setLevel,onSe
   </div>
   <label className="mt-3 block text-sm font-medium">Choose a situation<select disabled={disabled} value={scenario} onChange={e=>setScenario(e.target.value)} className="mt-1 block w-full rounded-lg border p-3">{languageScenarios[group][1].map(s=><option key={s}>{s}</option>)}</select></label>
   <button disabled={disabled} className="mt-3 rounded-lg bg-violet-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" onClick={()=>onSelect("Roleplay this situation with me in "+language+": "+scenario+". My level is "+level+". Start with one natural line, wait for my reply, then give one gentle correction and continue the conversation. Offer hints only if useful. Use fictional details; do not ask for personal information.")}>Prepare conversation</button>
-  <p className="mt-2 text-xs text-slate-500">A guided scenario is generated when you send the request; each AI reply consumes 1 trial credit. Native-speaker review is still needed for dialect and tone accuracy.</p>
+  <p className="mt-2 text-xs text-slate-500">A guided scenario is generated when you send the request; each AI reply consumes 1 credit. Native-speaker review is still needed for dialect and tone accuracy.</p>
  </section>;
 }

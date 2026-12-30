@@ -2,7 +2,7 @@ import {describe,it,expect,vi,beforeEach} from "vitest";
 const {globalApiUser,streamTutorGateway,queryTutorGateway,rpc}=vi.hoisted(()=>({globalApiUser:vi.fn(),streamTutorGateway:vi.fn(),queryTutorGateway:vi.fn(),rpc:vi.fn()}));
 vi.mock("../../access",()=>({globalApiUser,globalReply:(status:number,body:object)=>Response.json(body,{status})}));
 vi.mock("@/features/ai-tutor/tutorGateway",()=>({streamTutorGateway,queryTutorGateway}));
-vi.mock("@/features/ai-tutor/globalPolicy",()=>({globalPilotEnabled:()=>true,globalLiveEnabled:()=>true,safeGlobalOrigin:()=>true}));
+vi.mock("@/features/ai-tutor/globalPolicy",()=>({globalPortalEnabled:()=>true,globalPortalLiveEnabled:()=>true,globalWalletMode:()=>null,safeGlobalOrigin:()=>true}));
 import {POST} from "./route";
 const request=()=>new Request("https://fountainprep.com/global/api/chat",{method:"POST",headers:{"Content-Type":"application/json",origin:"https://fountainprep.com"},body:JSON.stringify({context:{kind:"general",subject:"science"},mode:"teach",messages:[{role:"user",content:"Explain gravity"}]})});
 describe("global chat access",()=>{

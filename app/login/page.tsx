@@ -16,6 +16,7 @@ function safeParentNext(value: string | null) {
     return null;
   }
 
+  if((value==="/global"||value.startsWith("/global?"))&&!value.includes("\\")&&!/[\r\n]/.test(value))return value;
   const allowedPrefixes = [
   "/parent/",
   "/subjects",
@@ -124,7 +125,7 @@ const [verificationLoading, setVerificationLoading] = useState(false);
     }
 
     if (userProfile.role === "ADMIN") {
-      router.push("/admin");
+      router.push(nextPath&&(nextPath==="/global"||nextPath.startsWith("/global?"))?nextPath:"/admin");
       router.refresh();
       return;
     }

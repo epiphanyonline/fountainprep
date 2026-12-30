@@ -40,7 +40,7 @@ export default function ExamCoach({exam,subject,topics,initialQuestion="",liveEn
    if(!token)throw Error("Sign in again to continue with AYO.");
    c.signal.throwIfAborted();
    const response=await fetch("/global/api/chat",{method:"POST",signal:c.signal,headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",Accept:UNIFIED_STREAM_TYPE},body:JSON.stringify({context,mode,depth,examContext:{board:exam,subject},messages:makeMessages(history,message)})});
-   if(response.status===429)throw Error("You have reached your trial credit or daily request limit. You can still study and practise for free.");
+   if(response.status===429)throw Error("You have reached your credit or daily request limit. You can still study and practise for free.");
    if(!response.ok)throw Error("AYO could not respond. Please try again.");
    const answer=await readUnifiedReply(response,{context:contextKey(context),mode},s=>{streamed=s;if(mounted.current)setPartial(s);},GLOBAL_CHAT_LIMITS.responseChars);
    if(mounted.current){setHistory(h=>[...h,{id:crypto.randomUUID(),role:"assistant",content:answer}]);cloud?.record({scope:"ayo:exam:"+exam+":"+subject,item:"conversation-completed",correct:1,total:1});}
@@ -49,7 +49,7 @@ export default function ExamCoach({exam,subject,topics,initialQuestion="",liveEn
    if(streamed.trim()){
     setHistory(h=>[...h,{id:crypto.randomUUID(),role:"assistant",content:streamed.trim()+"\n\n[Response interrupted]"}]);setError("The reply was interrupted. Refresh your balance before retrying.");
    }else{
-    setHistory(h=>h.filter(v=>v.id!==message.id));setDraft(value);setError(c.signal.aborted?"Stopped.":e instanceof Error&&e.message.startsWith("You have reached")?e.message:e instanceof Error&&e.message==="quota_unavailable"?"Your trial allowance has been reached.":e instanceof Error&&e.message==="model_unavailable"?"AYO could not respond right now.":"AYO could not complete the request. You can retry.");
+    setHistory(h=>h.filter(v=>v.id!==message.id));setDraft(value);setError(c.signal.aborted?"Stopped.":e instanceof Error&&e.message.startsWith("You have reached")?e.message:e instanceof Error&&e.message==="quota_unavailable"?"Your credit balance or fair-use limit has been reached.":e instanceof Error&&e.message==="model_unavailable"?"AYO could not respond right now.":"AYO could not complete the request. You can retry.");
    }
   }finally{if(ctrl.current===c){ctrl.current=null;if(mounted.current){setBusy(false);setPartial("");void refresh();}}}
  }
@@ -58,7 +58,7 @@ export default function ExamCoach({exam,subject,topics,initialQuestion="",liveEn
  return <section className="overflow-hidden rounded-2xl border border-violet-200 bg-white shadow-sm">
   <div className="border-b border-violet-100 bg-violet-50 p-4 sm:p-5">
    <div className="flex items-center justify-between gap-3"><div className="flex items-center gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-violet-700 font-bold text-white">A</span><div><h2 className="text-lg font-bold">AYO Exam Tutor</h2><p className="text-xs font-medium text-violet-800">{examName(exam)} · {subjectName(subject,exam)}</p></div></div><button onClick={onExit} className="rounded-lg px-2 py-2 text-sm font-semibold text-violet-800">Back</button></div>
-   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700"><span>{credits===null?"Trial balance loading — server limits apply":credits+" trial credits available"}</span><button onClick={()=>void refresh()} aria-label="Refresh AI credit balance" className="flex items-center gap-1 font-medium text-violet-800"><RefreshCw size={13}/> Refresh</button></div>
+   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700"><span>{credits===null?"Credit balance loading — server limits apply":credits+" credits available"}</span><button onClick={()=>void refresh()} aria-label="Refresh AI credit balance" className="flex items-center gap-1 font-medium text-violet-800"><RefreshCw size={13}/> Refresh</button></div>
   </div>
   <div ref={scrollRef} className="max-h-[58vh] min-h-40 overflow-y-auto p-4 sm:p-5" aria-label="Exam tutor conversation" aria-live="polite">
    {!history.length&&<div className="space-y-3"><p className="text-sm leading-relaxed text-slate-700">Hi! I’m AYO, your AI exam tutor. What would you like to practise in {subjectName(subject,exam)}?</p>

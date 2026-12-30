@@ -1,5 +1,5 @@
 import {globalApiUser,globalReply} from "../../access";
-import {globalLiveEnabled,globalPilotEnabled,safeGlobalOrigin} from "@/features/ai-tutor/globalPolicy";
+import {globalPortalLiveEnabled,globalPortalEnabled,safeGlobalOrigin} from "@/features/ai-tutor/globalPolicy";
 import {handleUnifiedPreviewRequest} from "@/features/ai-tutor/unifiedPreviewBoundary";
 import {queryTutorGateway,streamTutorGateway} from "@/features/ai-tutor/tutorGateway";
 import {interviewTeachingContext} from "../../interviewFeedback";
@@ -8,11 +8,11 @@ import {reserveTrialCredit} from "../../trialCredits";
 export const dynamic="force-dynamic";
 export const maxDuration=55;
 export async function POST(request:Request){
-  if(!globalPilotEnabled(process.env))return globalReply(404,{error:"not_found"});
+  if(!globalPortalEnabled(process.env))return globalReply(404,{error:"not_found"});
   if(!safeGlobalOrigin(request))return globalReply(403,{error:"origin"});
   const user=await globalApiUser(request);
   if(!user)return globalReply(403,{error:"not_authorised"});
-  const enabled=globalLiveEnabled(process.env);
+  const enabled=globalPortalLiveEnabled(process.env);
   return handleUnifiedPreviewRequest(request,{globalVerified:true,enabled,accessVerified:true,budgetApproved:enabled},
     async(prompt,messages,input)=>{
       const settle=await reserveTrialCredit(user,input.depth==="deep"?"deep":"text");

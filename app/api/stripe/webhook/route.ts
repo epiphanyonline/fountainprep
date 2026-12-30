@@ -1,3 +1,4 @@
+import {creditWebhook} from "@/app/global/creditPayments";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
@@ -101,6 +102,7 @@ export async function POST(req: Request) {
   }
 
   try {
+    if(await creditWebhook(supabaseAdmin,event))return NextResponse.json({received:true});
     switch (event.type) {
             case "checkout.session.completed": {
         const session =

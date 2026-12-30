@@ -1,4 +1,4 @@
-import {globalLiveEnabled} from "./globalPolicy";
+import {globalPortalLiveEnabled} from "./globalPolicy";
 import {runtimePilotSettings} from "./pilotEnvironment";
 import {unifiedLiveAllowed} from "./unifiedPreviewBoundary";
 /**
@@ -21,7 +21,7 @@ const cache = new Map<boolean,{ model: string; expiresAt: number }>();
 
 async function oidcToken(): Promise<string> {
   // Restrict the experiment to the reviewed Fountain Prep branch.
-  if (!globalLiveEnabled(process.env) && (process.env.VERCEL_ENV !== "preview" ||
+  if (!globalPortalLiveEnabled(process.env) && (process.env.VERCEL_ENV !== "preview" ||
       (process.env.VERCEL_GIT_COMMIT_REF !== "feature/personal-ai-exam-tutor" &&
        !unifiedLiveAllowed({...runtimePilotSettings(process.env),enabled:process.env.FOUNTAIN_UNIFIED_AI_ENABLED==="true",budgetApproved:process.env.FOUNTAIN_UNIFIED_BUDGET_APPROVED==="true",accessVerified:process.env.FOUNTAIN_UNIFIED_ACCESS_VERIFIED==="true"})))) {
     throw new Error("Preview branch not permitted");
@@ -157,7 +157,7 @@ export async function* streamTutorGateway(prompt:string,messages:readonly TutorC
  * The model supports audio input over the Gateway file-part Chat Completions API.
  * This is qualitative feedback, not a calibrated phoneme or exam scoring system. */
 export async function assessTutorAudio(audio:Uint8Array,language:string,target:string,signal:AbortSignal){
- if(!globalLiveEnabled(process.env))throw Error("Audio pilot not enabled");
+ if(!globalPortalLiveEnabled(process.env))throw Error("Audio pilot not enabled");
  const token=await oidcToken();
  const model="google/gemini-3.6-flash";
  const ctrl=new AbortController(),abort=()=>ctrl.abort(),timer=setTimeout(()=>ctrl.abort(),30000);

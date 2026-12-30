@@ -31,6 +31,7 @@ function safeNextPath(value: string | null) {
   const pathname = value.split(/[?#]/, 1)[0];
 
   const allowedPaths = [
+    "/global",
     "/academies/financial-literacy/start",
     "/subjects",
     "/schedule",

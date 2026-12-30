@@ -1,5 +1,5 @@
 import {globalPageUser,globalApiUser,globalReply} from "../../access";
-import {globalPilotEnabled,safeGlobalOrigin} from "@/features/ai-tutor/globalPolicy";
+import {globalPortalEnabled,safeGlobalOrigin} from "@/features/ai-tutor/globalPolicy";
 import {findReferenceCandidate} from "../../languageLessonBank";
 import {isReferenceMp3,MAX_REFERENCE_BYTES,referencePreparationEnabled,trialBalanceAllowed} from "../../spitchReference";
 
@@ -10,7 +10,7 @@ const endpoint="https://api.spitch.app/v1/";
 const audioHeaders={"Content-Type":"audio/mpeg","Cache-Control":"private, no-store","X-Robots-Tag":"noindex, nofollow","X-Content-Type-Options":"nosniff"};
 
 export async function GET(request:Request){
- if(!globalPilotEnabled(process.env))return globalReply(404,{error:"not_found"});
+ if(!globalPortalEnabled(process.env))return globalReply(404,{error:"not_found"});
  const user=await globalPageUser();if(!user)return globalReply(403,{error:"not_authorised"});
  const candidate=findReferenceCandidate(new URL(request.url).searchParams.get("id")??"");
  if(!candidate)return globalReply(404,{error:"not_found"});
@@ -32,10 +32,10 @@ export async function GET(request:Request){
 }
 
 export async function POST(request:Request){
- if(!globalPilotEnabled(process.env))return globalReply(404,{error:"not_found"});
+ if(!globalPortalEnabled(process.env))return globalReply(404,{error:"not_found"});
  if(!safeGlobalOrigin(request))return globalReply(403,{error:"origin"});
  const user=await globalApiUser(request);if(!user)return globalReply(403,{error:"not_authorised"});
- if(!referencePreparationEnabled(process.env))return globalReply(503,{error:"trial_not_enabled"});
+ if(!user.admin||!referencePreparationEnabled(process.env))return globalReply(503,{error:"trial_not_enabled"});
  const candidate=findReferenceCandidate(new URL(request.url).searchParams.get("id")??"");
  if(!candidate)return globalReply(400,{error:"unknown_course_phrase"});
  const {data:existing,error:lookupError}=await user.db.from(table).select("status").eq("id",candidate.id).maybeSingle();

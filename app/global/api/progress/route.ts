@@ -1,10 +1,10 @@
 import {globalApiUser,globalReply} from "../../access";
-import {globalPilotEnabled,safeGlobalOrigin} from "@/features/ai-tutor/globalPolicy";
+import {globalPortalEnabled,safeGlobalOrigin} from "@/features/ai-tutor/globalPolicy";
 import {readSmallJson} from "@/features/ai-tutor/unifiedMemoryBoundary";
 import {parseProgress} from "../../progressContract";
 export const dynamic="force-dynamic";
 async function handle(request:Request){
- if(!globalPilotEnabled(process.env))return globalReply(404,{error:"not_found"});
+ if(!globalPortalEnabled(process.env))return globalReply(404,{error:"not_found"});
  if(request.method!=="GET"&&!safeGlobalOrigin(request))return globalReply(403,{error:"origin"});
  const user=await globalApiUser(request);
  if(!user)return globalReply(403,{error:"not_authorised"});

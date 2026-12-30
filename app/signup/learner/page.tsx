@@ -988,6 +988,7 @@ function safeNextPath(value: string | null) {
   ) {
     return '/learner/dashboard'
   }
+    if ((value === '/global' || value.startsWith('/global?')) && !value.includes('\\') && !/[\r\n]/.test(value)) return value
     // Allow the Financial Literacy signup journey.
   if (
     value === '/academies/financial-literacy/start' ||

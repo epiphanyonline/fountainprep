@@ -40,6 +40,6 @@ export default function PrivateTopicChat({title,context,topic,initialQuestion=""
  {voice&&liveEnabled&&<VoiceDictation locale={voicePlan(context)?.locale??"en-GB"} disabled={busy||!active} onListeningChange={setListening} onTranscript={text=>setDraft(prev=>(prev+" "+text).trim().slice(0,3800))}/>}
  {error&&<p role="alert" className="mt-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">{error}</p>}
  <div className="mt-2 flex flex-wrap items-center justify-between gap-2"><button type="button" disabled={!history.length||busy||listening} className="text-xs font-semibold text-violet-800 disabled:opacity-30" onClick={()=>{if(window.confirm("Clear this conversation? Save notes first if needed.")){setHistory([]);setDraft("");setError("");}}}>New conversation</button>{busy?<button type="button" onClick={()=>ctrl.current?.abort()} className="rounded-lg border px-4 py-2 text-sm">Stop</button>:<button type="submit" disabled={!draft.trim()||!liveEnabled||listening||!active} className="inline-flex items-center gap-2 rounded-lg bg-violet-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">Send · 1 credit <ArrowUp size={16}/></button>}</div>
- <p className="mt-2 text-xs text-slate-500">{liveEnabled?"AI responses use the shared pilot allowance. Do not enter personal or confidential information.":"AI is currently unavailable."}</p></form>
+ <p className="mt-2 text-xs text-slate-500">{liveEnabled?"AI responses use the shared credit balance. Do not enter personal or confidential information.":"AI is currently unavailable."}</p></form>
  </section>;
 }
