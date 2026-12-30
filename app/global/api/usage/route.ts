@@ -1,5 +1,6 @@
 import {globalApiUser,globalReply} from "../../access";
-import {globalPortalLiveEnabled,globalPortalEnabled,globalWalletMode,globalPurchasesEnabled} from "@/features/ai-tutor/globalPolicy";
+import {globalPortalLiveEnabled,globalAudioEnabled,globalPortalEnabled,globalWalletMode,globalPurchasesEnabled} from "@/features/ai-tutor/globalPolicy";
+import {readCapacity,sharedCapacityAvailable,usableCredits} from "../../launchSafeguards";
 import {TRIAL_COSTS} from "../../trialCredits";
 import {PILOT_ALLOWANCES} from "@/features/ai-tutor/pilotEntitlements";
 export const dynamic="force-dynamic";
@@ -15,10 +16,12 @@ export async function GET(request:Request){
     const {data:wallet,error:walletError}=await user.db.from("fountain_global_wallets").select("free_remaining,paid_remaining,review_required").eq("user_id",user.id).eq("environment",mode).single();
     const {data:events,error:eventsError}=await user.db.from("fountain_global_credit_debits").select("feature,free_cost,paid_cost,status,created_at").eq("user_id",user.id).eq("environment",mode).order("created_at",{ascending:false}).limit(12);
     const {data:orders,error:ordersError}=await user.db.from("fountain_global_credit_orders").select("id,pack,credits,amount_pence,status,created_at,stripe_session_id").eq("user_id",user.id).eq("environment",mode).order("created_at",{ascending:false}).limit(12);
-    const {count,error:countError}=await user.db.from("fountain_global_credit_debits").select("id",{count:"exact",head:true}).eq("user_id",user.id).eq("environment",mode).gte("created_at",day+"T00:00:00Z");
-    if(walletError||eventsError||ordersError||countError||!wallet)return globalReply(503,{error:"credit_unavailable"});
-    const used=count??0,dailyRequests=mode==="test"?10:50;
-    return globalReply(200,{source:"wallet",mode,trialCredits:{granted:10,remaining:wallet.free_remaining+wallet.paid_remaining,free:wallet.free_remaining,paid:wallet.paid_remaining,reviewRequired:wallet.review_required,costs:TRIAL_COSTS,purchasesEnabled:globalPurchasesEnabled(process.env)&&!wallet.review_required,history:(events??[]).map(event=>({...event,cost:event.free_cost+event.paid_cost})),orders:orders??[]},features:globalPortalLiveEnabled(process.env)?["text","voice"]:[],dailyRequests,used,remaining:Math.max(0,dailyRequests-used),day});
+    const capacity=await readCapacity(user,mode);
+    if(walletError||eventsError||ordersError||!wallet||!capacity)return globalReply(503,{error:"credit_unavailable"});
+    const dailyRequests=capacity.dailyRequests,used=capacity.used,sharedAvailable=sharedCapacityAvailable(capacity);
+    const available=usableCredits(wallet.free_remaining,wallet.paid_remaining,capacity);
+    const capacityNotice=!sharedAvailable?(capacity.sharedMonthlyRemaining===0?"Monthly AI capacity has been reached. Top-ups are paused until capacity is renewed.":"Daily AI capacity has been reached. Top-ups are paused until capacity resets."):(capacity.personalRemaining===0?"Your daily AI request allowance has been reached. Your credits remain in your wallet.":wallet.free_remaining>0&&capacity.starterPoolRemaining<wallet.free_remaining?"Some starter credits are temporarily unavailable under the shared monthly allowance. Your purchased credits are not affected.":null);
+    return globalReply(200,{source:"wallet",mode,trialCredits:{granted:10,remaining:wallet.free_remaining+wallet.paid_remaining,usable:available,free:wallet.free_remaining,paid:wallet.paid_remaining,reviewRequired:wallet.review_required,costs:TRIAL_COSTS,purchasesEnabled:globalPurchasesEnabled(process.env)&&!wallet.review_required&&sharedAvailable,capacityNotice,history:(events??[]).map(event=>({...event,cost:event.free_cost+event.paid_cost})),orders:orders??[]},features:globalPortalLiveEnabled(process.env)?["text",...(globalAudioEnabled(process.env)?["voice"]:[])]:[],dailyRequests,used,remaining:Math.min(capacity.personalRemaining,capacity.sharedDailyRemaining,capacity.sharedMonthlyRemaining),day});
   }
   const {data,error}=await user.db.from("ayo_pilot_usage").select("used").eq("day",day).eq("scope","user:"+user.id).maybeSingle();
   if(error)return globalReply(503,{error:"usage_unavailable"});

@@ -1,6 +1,7 @@
 import {createClient} from "@supabase/supabase-js";
 import {cookies} from "next/headers";
-import {globalPortalEnabled,globalPublicEnabled,globalUserAllowed} from "@/features/ai-tutor/globalPolicy";
+import {globalPortalEnabled,globalPublicEnabled,globalUserAllowed,globalWalletMode} from "@/features/ai-tutor/globalPolicy";
+import {acknowledged} from "./launchSafeguards";
 export const GLOBAL_COOKIE="__Secure-fountain-global";
 const options={auth:{persistSession:false,autoRefreshToken:false}};
 export async function verifiedGlobalUser(token?:string) {
@@ -22,5 +23,10 @@ export async function verifiedGlobalUser(token?:string) {
   } catch {return null;}
 }
 export async function globalPageUser(){return verifiedGlobalUser((await cookies()).get(GLOBAL_COOKIE)?.value);}
-export async function globalApiUser(request:Request){return verifiedGlobalUser(request.headers.get("authorization")?.match(/^Bearer ([A-Za-z0-9._-]+)$/i)?.[1]);}
+export async function globalApiIdentity(request:Request){return verifiedGlobalUser(request.headers.get("authorization")?.match(/^Bearer ([A-Za-z0-9._-]+)$/i)?.[1]);}
+export async function globalApiUser(request:Request){
+ const user=await globalApiIdentity(request),mode=globalWalletMode(process.env);
+ if(!user)return null;
+ try{return !mode||await acknowledged(user,mode)?user:null;}catch{return null;}
+}
 export function globalReply(status:number,body:object){return Response.json(body,{status,headers:{"Cache-Control":"private, no-store","X-Robots-Tag":"noindex, nofollow"}});}

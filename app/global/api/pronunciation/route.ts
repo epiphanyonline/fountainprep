@@ -1,5 +1,5 @@
 import {globalApiUser,globalReply} from "../../access";
-import {globalPortalLiveEnabled,globalPortalEnabled,safeGlobalOrigin} from "@/features/ai-tutor/globalPolicy";
+import {globalAudioEnabled,globalPortalEnabled,safeGlobalOrigin} from "@/features/ai-tutor/globalPolicy";
 import {assessTutorAudio} from "@/features/ai-tutor/tutorGateway";
 import {reserveTrialCredit} from "../../trialCredits";
 import {TutorQuotaUnavailable} from "@/features/ai-tutor/unifiedPreviewBoundary";
@@ -10,7 +10,7 @@ export async function POST(request:Request){
  if(!globalPortalEnabled(process.env))return globalReply(404,{error:"not_found"});
  if(!safeGlobalOrigin(request))return globalReply(403,{error:"origin"});
  const user=await globalApiUser(request);if(!user)return globalReply(403,{error:"not_authorised"});
- if(!globalPortalLiveEnabled(process.env))return globalReply(503,{error:"audio_disabled"});
+ if(!globalAudioEnabled(process.env))return globalReply(503,{error:"audio_disabled"});
  const language=request.headers.get("x-practice-language"),encoded=request.headers.get("x-reference-phrase");
  let target:string;try{target=decodeURIComponent(encoded??"").trim();}catch{return globalReply(400,{error:"invalid_phrase"});}
  if(!validPracticeLanguage(language)||!target||target.length>180||/[\x00-\x1f]/.test(target)||request.headers.get("content-type")!=="audio/wav")return globalReply(400,{error:"invalid_audio_request"});

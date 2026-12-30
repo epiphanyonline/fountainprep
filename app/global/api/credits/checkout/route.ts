@@ -1,7 +1,9 @@
 import {stripe} from "@/app/lib/stripe";
 import {globalApiUser,globalReply} from "../../../access";
 import {globalWalletMode,globalPurchasesEnabled,safeGlobalOrigin} from "@/features/ai-tutor/globalPolicy";
+import {acceptedCreditTerms,CREDIT_TERMS_VERSION} from "../../../purchaseTerms";
 import {creditPack,PAYMENT_TYPE,validUuid} from "../../../creditPacks";
+import {readCapacity,sharedCapacityAvailable} from "../../../launchSafeguards";
 import {readSmallJson} from "@/features/ai-tutor/unifiedMemoryBoundary";
 export const dynamic="force-dynamic";
 export async function POST(request:Request){
@@ -12,15 +14,18 @@ export async function POST(request:Request){
  try{
    const body=await readSmallJson(request) as {pack?:unknown;requestId?:unknown},pack=creditPack(body?.pack);
    if(!pack||!validUuid(body?.requestId))return globalReply(400,{error:"invalid_pack"});
+   if(!acceptedCreditTerms(body))return globalReply(400,{error:"purchase_terms_required"});
    const id=body.requestId;
+   const capacity=await readCapacity(user,mode);
+   if(!capacity||!sharedCapacityAvailable(capacity))return globalReply(503,{error:"capacity_unavailable"});
    const {data:init,error:initError}=await user.db.rpc("fountain_global_init_wallet",{p_user_id:user.id,p_environment:mode});
    if(initError||init!==true)return globalReply(503,{error:"wallet_unavailable"});
    const {data:wallet,error:walletError}=await user.db.from("fountain_global_wallets").select("review_required").eq("environment",mode).eq("user_id",user.id).single();
    if(walletError||!wallet||wallet.review_required)return globalReply(409,{error:"wallet_review"});
-   const {error:insertError}=await user.db.from("fountain_global_credit_orders").upsert({id,user_id:user.id,environment:mode,pack:pack.id,credits:pack.credits,amount_pence:pack.amount},{onConflict:"id",ignoreDuplicates:true});
+   const {error:insertError}=await user.db.from("fountain_global_credit_orders").upsert({id,user_id:user.id,environment:mode,pack:pack.id,credits:pack.credits,amount_pence:pack.amount,purchase_terms_version:CREDIT_TERMS_VERSION,purchase_terms_accepted_at:new Date().toISOString()},{onConflict:"id",ignoreDuplicates:true});
    if(insertError)return globalReply(503,{error:"checkout_unavailable"});
-   const {data:order,error}=await user.db.from("fountain_global_credit_orders").select("id,pack,status,stripe_session_id,created_at").eq("id",id).eq("environment",mode).eq("user_id",user.id).single();
-   if(error||!order||order.pack!==pack.id||order.status!=="pending")return globalReply(409,{error:"checkout_not_pending"});
+   const {data:order,error}=await user.db.from("fountain_global_credit_orders").select("id,pack,status,stripe_session_id,created_at,purchase_terms_version").eq("id",id).eq("environment",mode).eq("user_id",user.id).single();
+   if(error||!order||order.pack!==pack.id||order.purchase_terms_version!==CREDIT_TERMS_VERSION||order.status!=="pending")return globalReply(409,{error:"checkout_not_pending"});
    if(order.stripe_session_id){
      const previous=await stripe.checkout.sessions.retrieve(order.stripe_session_id);
      if(previous.status==="open"&&previous.payment_status==="unpaid"&&previous.url&&previous.livemode===(mode==="live")&&previous.metadata?.order_id===id&&previous.metadata?.user_id===user.id)return globalReply(200,{url:previous.url});

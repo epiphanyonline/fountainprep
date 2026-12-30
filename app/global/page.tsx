@@ -3,7 +3,7 @@ import ProgressProvider,{AccountProgressPanel} from "./ProgressProvider";
 import type {Metadata} from "next";
 import Link from "next/link";
 import {notFound} from "next/navigation";
-import {globalPortalEnabled,globalPortalLiveEnabled,globalWalletMode} from "@/features/ai-tutor/globalPolicy";
+import {globalPortalEnabled,globalPortalLiveEnabled,globalAudioEnabled,globalWalletMode} from "@/features/ai-tutor/globalPolicy";
 import {globalPageUser} from "./access";
 import PilotSession from "./PilotSession";
 import AcademicStudy from "@/features/ai-tutor/AcademicStudy";
@@ -15,6 +15,8 @@ import {learningEntryContext,parseLearningContext} from "@/features/ai-tutor/lea
 import {lessonBank} from "./languageLessonBank";
 import {referencePreparationEnabled} from "./spitchReference";
 import CreditWallet,{CreditBalanceLink} from "./CreditWallet";
+import LearningAccess from "./LearningAccess";
+import {acknowledged} from "./launchSafeguards";
 import GlobalHome from "./GlobalHome";
 import GlobalLanguageCentre from "./GlobalLanguageCentre";
 import FinancialLiteracyCentre from "./FinancialLiteracyCentre";
@@ -33,7 +35,8 @@ export default async function GlobalPage({searchParams}:{searchParams:Promise<{l
   if(mode&&learn==="human")return <LiveTutorCentre release/>;
   if(mode&&!learn)return <GlobalHome mode={mode} aiAvailable={preview||globalPortalLiveEnabled(process.env)}/>;
   const user=await globalPageUser();
-  if(!user)return <main className="mx-auto max-w-xl px-5 py-16"><h1 className="text-2xl font-bold text-violet-950">{mode?"Continue your learning journey":"Fountain Prep Global"}</h1><p className="my-4 text-sm text-slate-600">{preview?"Private preview for authorised administrators.":mode?"Sign in with a verified adult learner or parent account. Parents should supervise children's use of AI learning.":"Private pilot. Access is limited to the authorised Fountain Prep administrator."}</p><PilotSession release={!!mode} preview={preview} returnTo={returnTo}/></main>;
+  if(!user)return <main className="mx-auto max-w-xl px-5 py-16"><h1 className="text-2xl font-bold text-violet-950">{mode?"Continue your learning journey":"Fountain Prep Global"}</h1><p className="my-4 text-sm text-slate-600">{preview?"Private preview for authorised administrators.":mode?"Sign in with an adult learner or parent account and confirm your email. Adult or parent/guardian acknowledgement is required.":"Private pilot. Access is limited to the authorised Fountain Prep administrator."}</p><PilotSession release={!!mode} preview={preview} returnTo={returnTo}/></main>;
+  if(mode&&!await acknowledged(user,mode))return <LearningAccess preview={preview}/>;
   const header=<><div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 py-2"><Link href="/global" className="text-sm font-semibold text-violet-900">Fountain Prep Global</Link>{mode?<CreditBalanceLink/>:<PilotSession active/>}</div><AccountProgressPanel/></>;
   const wrap=(content:React.ReactNode)=><ProgressProvider><div className="global-learning">{content}</div></ProgressProvider>;
   if(learn==="credits"&&mode)return wrap(<><CreditWallet sessionId={typeof session_id==="string"?session_id:undefined} cancelled={cancelled==="1"} preview={preview}/></>);
@@ -50,7 +53,7 @@ export default async function GlobalPage({searchParams}:{searchParams:Promise<{l
   if(learn==="language"){
     const {data}=await user.db.from("fountain_global_reference_audio").select("id").eq("status","ready").limit(200);
     const readyIds=new Set<string>((data??[]).map(row=>row.id));
-    return wrap(<>{header}<GlobalLanguageCentre key={String(language??"")+":"+String(goal??"")} language={language} goal={goal&&["conversation","travel","family","business","education","heritage"].includes(goal)?goal:undefined} lessons={lessonBank(readyIds)} speechPreparationEnabled={user.admin&&referencePreparationEnabled(process.env)} liveEnabled={globalPortalLiveEnabled(process.env)}/></>);
+    return wrap(<>{header}<GlobalLanguageCentre key={String(language??"")+":"+String(goal??"")} language={language} goal={goal&&["conversation","travel","family","business","education","heritage"].includes(goal)?goal:undefined} lessons={lessonBank(readyIds)} speechPreparationEnabled={user.admin&&referencePreparationEnabled(process.env)} audioEnabled={globalAudioEnabled(process.env)} liveEnabled={globalPortalLiveEnabled(process.env)}/></>);
   }
   if(learn==="finance-tutor")return wrap(<>{header}<FinanceQuestionPage key={typeof topic==="string"?topic:""} liveEnabled={globalPortalLiveEnabled(process.env)} topic={typeof topic==="string"?topic.replace(/[\x00-\x1f]/g," ").trim().slice(0,140):undefined}/></>);
   if(learn&&["general","exam-tutor","language","homework","career-skills","finance-tutor"].includes(learn)){
