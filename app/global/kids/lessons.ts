@@ -1,6 +1,6 @@
 import {kidsCatalogue,kidsLesson} from "./catalogue";
 import {advancedReadingLesson} from "./advancedReading";
-export type Activity={prompt:string;visual:string;choices:readonly string[];answer:number;hint:string;spoken?:string;count?:boolean;oral?:boolean;tiles?:string[];guide?:string;model?:string;groups?:number[];remove?:number;worked?:string;independent?:boolean;phoneme?:string;listenSound?:string;readingText?:boolean;storyArt?:"hill"|"pond"|"lunch"|"chick";storyTitle?:string;modelParts?:string[]};
+export type Activity={prompt:string;visual:string;choices:readonly string[];answer:number;hint:string;spoken?:string;count?:boolean;oral?:boolean;tiles?:string[];tileSounds?:string[];guidedBlend?:boolean;guide?:string;model?:string;groups?:number[];remove?:number;worked?:string;independent?:boolean;phoneme?:string;listenSound?:string;readingText?:boolean;storyArt?:"hill"|"pond"|"lunch"|"chick";storyTitle?:string;modelParts?:string[]};
 export type Lesson={intro:string;parent:string;activities:Activity[]};
 const Q=(prompt:string,visual:string,choices:string[],answer:number,hint:string,extra:Partial<Activity>={}):Activity=>({prompt,visual,choices,answer,hint,...extra});
 const oral=(prompt:string,visual:string,guide:string,model?:string,tiles?:string[],independent=false):Activity=>Q(prompt,visual,["I’ve practised","Help me practise"],0,guide,{oral:true,guide,model,tiles,independent});
@@ -9,9 +9,13 @@ const pure:Record<string,[string,string]>={
  i:["ink","Say the short vowel in ink or sit, not ‘eye’."],n:["nest","Touch tongue behind top teeth and hum through your nose /n/."],p:["pin","Close lips and release a short puff /p/, not ‘puh’."],f:["fan","Rest top teeth on lower lip and blow gently /f/."],o:["on","Say the short vowel in on or pot in your usual accent."],c:["cat","Release a short /k/ sound from the back of your mouth."],d:["dog","Tongue behind top teeth, release short voiced /d/."],h:["hat","Let a small breath escape /h/, with no extra vowel."],e:["egg","Say the short vowel in egg or bed, not the letter name."],r:["red","Say the beginning sound of red. Keep it connected to the next vowel."],u:["up","Say the short vowel in up or cup, in your normal accent."],b:["bat","Bring lips together then release a short voiced /b/."],l:["lip","Touch the tip of your tongue behind your top teeth. Say /l/."],g:["gap","Release a short voiced sound from the back of your mouth, as in gap."],k:["kit","Say the short /k/ sound at the start of kit."],ck:["duck","Two letters work together to make one /k/ sound."],j:["jam","Say the first sound in jam."],v:["van","Top teeth meet lower lip; use your voice and let air pass /v/."],w:["wet","Round your lips and move smoothly into the vowel, as in wet."],y:["yes","Say the first sound in yes, not the letter name."],x:["box","At the end of box, hear /k/ then /s/ together."],z:["zip","Make a voiced buzzing /z/ sound."],qu:["quit","Say /k/ then /w/ together, as in quit."],sh:["ship","Round lips a little and let air flow /sh/."],ch:["chip","Release the short sound at the start of chip."],th:["thin","Put tongue tip lightly between teeth and blow softly, as in thin."],ng:["ring","Hum through your nose with the back of your tongue raised, as at the end of ring."],
 };
 const sound=(g:string,review=false)=>({...oral(review?"Say this sound from memory.":"Look at the letter. Say its sound.",g,pure[g][1]+" The example word is "+pure[g][0]+".",pure[g][0],undefined,review),phoneme:g});
-const tiles=(word:string)=>word.toLowerCase().match(/ck|qu|sh|ch|th|ng|[a-z]/g)??[];
-const wordRead=(word:string,independent=false)=>oral(independent?"Read this word aloud without help.":"Touch each sound, then read the whole word.",word,"Say the sounds, join them from left to right, then say "+word+" naturally. Uppercase letters have the same sounds as lowercase letters. Repeat until it flows.",word,tiles(word),independent);
-const sentence=(line:string,check=false)=>oral("Read aloud.",line,"Let the child decode each word. Then reread smoothly. If stuck, point to the letters and blend, rather than guessing from the picture.",line,undefined,check);
+const tiles=(word:string):string[]=>word.toLowerCase().match(/ck|qu|sh|ch|th|ng|ll|ss|ff|zz|[a-z]/g)??[];
+export const tileSound=(tile:string)=>/^(ll|ss|ff|zz)$/.test(tile)?tile[0]:tile;
+const wordRead=(word:string,independent=false):Activity=>{
+ const letters=tiles(word),sounds=letters.map(tileSound);
+ return {...oral(independent?"Read this word aloud without help.":"Touch each sound, then read the whole word.",word,"Say the sounds, join them from left to right, then say "+word+" naturally. "+(letters.some((t,i)=>t!==sounds[i])?"The two identical letters are one sound. ":"")+"Uppercase letters have the same sounds as lowercase letters. Repeat until it flows.",word,letters,independent),tileSounds:sounds,guidedBlend:!independent};
+};
+const sentence=(line:string,check=false):Activity=>({...oral("Read aloud.",line,"Let the child decode each word. Then reread smoothly. If stuck, point to the letters and blend, rather than guessing from the picture.",line,undefined,check),readingText:true});
 const wordFind=(word:string,other:string[],pos:number)=>{
  const opts=[...other];opts.splice(pos,0,word);
  return Q("Listen to the word. Find its spelling.","👂",opts,pos,"Say the word slowly, listen for each sound, and match the letters.",{spoken:"Listen, then choose: "+word,guide:"Say the word "+word+" aloud without pointing to the answer."});
@@ -48,23 +52,35 @@ function readingLesson(day:number):Lesson{
  if(day>=25)return advancedReadingLesson(day);
  const p=readingPlan[day-1],prior=readingPlan.slice(0,day-1).flatMap(x=>x.sounds);
  const activities:Activity[]=[];
- // Prior-day retrieval; teach new graphemes explicitly, then decode without pictures.
- const review=prior.length?Array.from({length:Math.min(3,prior.length)},(_,i)=>prior[(day*3+i*5)%prior.length]):[];
- review.forEach(g=>activities.push(sound(g,true)));
- p.sounds.forEach(g=>activities.push(sound(g)));
+ // Teach today's new sound(s) first. Show how they make actual words
+ // immediately, before recall checks. Review-only lessons begin with words.
  const known=[...prior,...p.sounds];
- if(known.length>=3){
-  const targets=p.sounds.length?p.sounds:review.slice(0,2);
-  targets.forEach((g,i)=>{
+ const addSoundChoices=()=>{
+  if(known.length<3)return;
+  p.sounds.forEach((g,i)=>{
    const distractors=known.filter(x=>x!==g).slice(-2);const pos=(day+i)%3;const options=[...distractors];options.splice(pos,0,g);
-   activities.push(Q("Grown-up says a sound. Tap its letter or letters.","",options,pos,"Listen again to the sound. "+pure[g][1],{listenSound:g,guide:"Say only the target sound for "+g+". "+pure[g][1]+" Do not say the name of the letter or point to the answer."}));
+   activities.push(Q("Listen to the sound. Tap its letter or letters.","",options,pos,"Listen again to the sound. "+pure[g][1],{listenSound:g,guide:"Say only the target sound for "+g+". "+pure[g][1]+" Do not say the name of the letter or point to the answer."}));
   });
- }
+ };
  if(day===1){
+  p.sounds.forEach(g=>activities.push(sound(g)));addSoundChoices();
   activities.push(sound("m",true),sound("s",true),sound("a",true));
-  activities.push(oral("Join two sounds. Say the word.","am","Say the short a, then hold /m/ while joining them. Say am at normal speed.","am",["a","m"]));
+  activities.push({...oral("Join two sounds. Say the word.","am","Say the short a, then hold /m/ while joining them. Say am at normal speed.","am",["a","m"]),guidedBlend:true,tileSounds:["a","m"]});
+  p.words.forEach((w,i)=>activities.push(wordRead(w,i>=2)));
+ }else{
+  p.sounds.forEach(g=>activities.push(sound(g)));
+  // Include at least one model for every newly introduced grapheme.
+  // The first three examples provide substantial guided decoding practice;
+  // the remaining words check independent application.
+  const targeted:Record<number,string[]>={17:["net","pig","cup","fox","bat"],22:["sand","tent","jump"],23:["stop","spin","frog"],24:["bell","mess","fuzz"]};
+  const guided=new Set(targeted[day]??p.words.slice(0,Math.min(3,p.words.length)));
+  for(const g of p.sounds){if(![...guided].some(w=>tiles(w).includes(g))){const w=p.words.find(w=>tiles(w).includes(g));if(w)guided.add(w);}}
+  p.words.filter(w=>guided.has(w)).forEach(w=>activities.push(wordRead(w)));
+  p.words.filter(w=>!guided.has(w)).forEach(w=>activities.push(wordRead(w,true)));
+  // One or two recognition checks reinforce today's sounds rather than
+  // repeating the opening day's isolated phoneme drills.
+  addSoundChoices();
  }
- p.words.forEach((w,i)=>activities.push(wordRead(w,i>=2)));
  // Retrieval from a spoken whole word, never a picture or letter name.
  const choices=[...new Set(p.words.map(w=>w.toLowerCase()))];
  if(choices.length>=3){
@@ -74,7 +90,7 @@ function readingLesson(day:number):Lesson{
  if(p.line){
   if(/\b[Aa]\b/.test(p.line))activities.push(oral("Learn this small word.","a","When a stands alone before a noun, it is usually pronounced with a weak vowel. Model the word in a phrase: a cat.","a cat"));
   if(/\bhas\b/i.test(p.line))activities.push(oral("Read this word.","has","Blend h, short a, then the voiced z sound spelled s.","has",["h","a","s"]));
-  activities.push(sentence(p.line,day>=26));
+  activities.push(sentence(p.line,true));
  }
  if(p.meaning){const [prompt,options,answer]=p.meaning;activities.push(Q(prompt,p.line??"",options,answer,"Read the text again and look for the detail.",{guide:"Ask the question aloud after your child reads the text."}));}
  return {intro:day===30?"Today, let your child read new words and a new passage before listening to any model.":p.sounds.length?"We will practise letter sounds, join them into words, and then read aloud.":"Today we will recall familiar sounds and read new words. Take your time.",parent:"Work for about 10–20 minutes, or split practice into shorter sessions. Model pure sounds without an added vowel. Ask your child to say sounds and words aloud. They can practise without repeating adult approval. The Listen button plays recorded instruction and letter sounds when available. Use the grown-up guide only for any missing sound or extra help. Repeat any difficult sound, blend or text. No guessing from pictures. Progress is a teaching check, not automated speech assessment.",activities};

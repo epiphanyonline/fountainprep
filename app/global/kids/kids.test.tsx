@@ -1,7 +1,7 @@
 import {describe,it,expect,vi} from "vitest";
 import {renderToStaticMarkup} from "react-dom/server";
 import {kidsCatalogue,kidsEnabled,kidsLesson,kidsPreview} from "./catalogue";
-import {allKidsLessons,getKidsContent} from "./lessons";
+import {allKidsLessons,getKidsContent,tileSound} from "./lessons";
 import {kidsLessonAudio,soundChoicePrompt} from "./recordedAudio";
 import {kidsDemoDocument,kidsPlayDocument} from "./lessonDocument";
 import GlobalHome from "../GlobalHome";
@@ -29,7 +29,7 @@ describe("Fountain Kids 30-day curriculum",()=>{
   for(const lesson of allKidsLessons.filter(l=>l.track==="reading")){
    for(const a of lesson.activities){
     if(a.oral&&a.prompt==="Look at the letter. Say its sound.") known.add(a.visual);
-    if(a.tiles)for(const tile of a.tiles)expect(known.has(tile),lesson.id+" "+a.visual+" "+tile).toBe(true);
+    if(a.tiles)for(const tile of a.tiles)expect(known.has(tileSound(tile))||known.has(tile),lesson.id+" "+a.visual+" "+tile).toBe(true);
     if(a.oral&&a.prompt==="Read aloud.")for(const word of a.visual.toLowerCase().match(/[a-z]+/g)??[]){
      if(word==="a"||word==="has")continue; // explicitly modelled exception words
      for(const tile of word.match(/ck|qu|sh|ch|th|ng|[a-z]/g)??[])expect(known.has(tile),lesson.id+" "+word+" "+tile).toBe(true);
@@ -43,6 +43,28 @@ describe("Fountain Kids 30-day curriculum",()=>{
     if(a.groups&&a.visual.includes("groups of"))expect(Number(a.choices[a.answer])).toBe(a.groups.reduce((x,y)=>x+y,0));
    }
   }
+ });
+ it("teaches new phonemes and immediately models the titled words from day two to day twenty-four",()=>{
+  const day2=getKidsContent("reading-2")!;
+  expect(day2.activities.slice(0,4).map(a=>a.visual)).toEqual(["t","at","mat","sat"]);
+  expect(day2.activities.slice(1,4).every(a=>a.guidedBlend)).toBe(true);
+  expect(day2.activities.find(a=>a.independent&&a.visual==="Tam")).toBeDefined();
+  for(const lesson of allKidsLessons.filter(l=>l.track==="reading"&&l.number>=2&&l.number<=24)){
+   const newSounds=lesson.activities.filter(a=>a.phoneme&&!a.independent);
+   const guided=lesson.activities.filter(a=>a.guidedBlend);
+   expect(guided.length,lesson.id).toBeGreaterThanOrEqual(3);
+   expect(lesson.activities.slice(0,newSounds.length),lesson.id).toEqual(newSounds);
+   expect(lesson.activities[newSounds.length].guidedBlend,lesson.id).toBe(true);
+   expect(lesson.activities.some(a=>a.phoneme&&a.independent),lesson.id).toBe(false);
+   expect(lesson.activities.some(a=>a.independent&&a.model&&!a.phoneme),lesson.id).toBe(true);
+   expect(lesson.activities.some(a=>a.readingText&&a.oral&&a.visual.includes(".")),lesson.id).toBe(true);
+   for(const sound of newSounds)expect(guided.some(a=>a.tiles?.includes(sound.phoneme!)),lesson.id+" "+sound.phoneme).toBe(true);
+   for(const word of guided){expect(word.tiles?.join(""),lesson.id).toBe(word.visual.toLowerCase());expect(word.tileSounds,lesson.id).toEqual(word.tiles?.map(tileSound));}
+  }
+  const doubles=getKidsContent("reading-24")!.activities.filter(a=>a.guidedBlend);
+  expect(doubles.map(a=>a.visual)).toEqual(["bell","mess","fuzz"]);
+  expect(doubles[0].tiles).toEqual(["b","e","ll"]);expect(doubles[0].tileSounds).toEqual(["b","e","l"]);
+  expect(doubles[1].tileSounds).toEqual(["m","e","s"]);expect(doubles[2].tileSounds).toEqual(["f","u","z"]);
  });
  it("starts advanced lessons with the skills their titles promise, not single-letter drills",()=>{
   const advanced=Array.from({length:6},(_,i)=>getKidsContent("reading-"+(25+i))!);
@@ -116,7 +138,7 @@ describe("Fountain Kids 30-day curriculum",()=>{
       for(const part of a.modelParts)expect(clips["text|"+part],lesson.id+" model segment "+part).toBeTruthy();
      }else expect(clips["text|"+a.model],lesson.id+" model "+a.model).toBeTruthy();
     }
-    for(const sound of [a.phoneme,a.listenSound,...(a.tiles??[])].filter(Boolean)){
+    for(const sound of [a.phoneme,a.listenSound,...(a.tileSounds??a.tiles??[])].filter(Boolean)){
      expect(clips["sound|"+sound],lesson.id+" sound "+sound).toBeTruthy();
     }
    }
@@ -153,7 +175,7 @@ describe("interactive lesson runtime",()=>{
    const script=html.match(/<script nonce="[^"]+">([\s\S]*?)<\/script>/)?.[1];
    expect(script).toBeTruthy();
    const bank=kidsLessonAudio(lesson);
-   const played:string[]=[];class MockAudio{src="";onended:(()=>void)|null=null;onerror:(()=>void)|null=null;pause(){}play(){played.push(this.src);return Promise.resolve();}}
+   const played:string[]=[];let activeAudio:MockAudio|undefined;class MockAudio{src="";onended:(()=>void)|null=null;onerror:(()=>void)|null=null;pause(){}play(){activeAudio=this;played.push(this.src);return Promise.resolve();}}
    const elements=new Map<string,El>();const get=(id:string)=>{if(!elements.has(id))elements.set(id,new El());return elements.get(id)!;};
    const storage=new Map<string,string>();
    const events=new Map<string,(event:{key?:string})=>void>();
@@ -190,6 +212,24 @@ describe("interactive lesson runtime",()=>{
     if(a.phoneme&&a.independent){const before=played.length;get("phoneme").click();expect(played.length).toBe(before);}
     if(recordedSoundChoice){get("phoneme").click();expect(played.at(-1)).toBe(bank["sound|"+a.listenSound]);}
     if(a.count&&a.visual){get("visual").children[0].click();expect(get("feedback").textContent).toContain("Counted 1");}
+    if(a.guidedBlend&&a.tiles?.length){
+      const sounds=a.tileSounds??a.tiles;
+      const expected=[bank["text|"+(a.spoken??a.prompt)],...sounds.map(sound=>bank["sound|"+sound]),bank["text|"+a.model]];
+      const start=played.length;get("listen").click();
+      for(let i=0;i<sounds.length;i++){activeAudio!.onended!();expect(get("tiles").children[i].className).toContain("playing");}
+      activeAudio!.onended!();expect(get("visual").className).toContain("blending-word");
+      activeAudio!.onended!();expect(played.slice(start)).toEqual(expected);
+      expect(get("blendStatus").textContent).toContain("read the whole word yourself");
+      // The explicit demo omits only the instruction, not a sound or the whole word.
+      const replayStart=played.length;get("blend").click();
+      for(let i=0;i<sounds.length;i++)activeAudio!.onended!();
+      expect(played.slice(replayStart)).toEqual(expected.slice(1));
+    }
+    if(a.independent&&a.tiles?.length){
+      expect(get("blendControls").className).toContain("hidden");
+      const before=played.length;get("blend").click();get("tiles").children[0].click();
+      expect(played.length).toBe(before);
+    }
     if(a.readingText&&a.oral&&a.independent){
       const before=played.length;get("model").click();expect(played.length).toBe(before);
       if(a.storyArt)expect(get("storyImage").children).toHaveLength(0);
@@ -198,6 +238,13 @@ describe("interactive lesson runtime",()=>{
     get("options").children[a.answer].click();
     expect(get("feedback").textContent).toContain("Great work!");
     if(a.storyArt){expect(get("storyImage").children).toHaveLength(1);}
+    if(a.independent&&a.tiles?.length){
+      expect(get("blendControls").className).not.toContain("hidden");
+      const expected=[...(a.tileSounds??a.tiles).map(sound=>bank["sound|"+sound]),bank["text|"+a.model]];
+      const start=played.length;get("blend").click();
+      for(let i=0;i<a.tiles.length;i++)activeAudio!.onended!();
+      expect(played.slice(start)).toEqual(expected);
+    }
     if(a.readingText&&a.oral){get("model").click();expect(played.at(-1)).toBe(bank["text|"+(a.modelParts?.[0]??a.model)]);}
     get("next").click();
     if(j===1){ // Revisit completed work and reopen exactly where the child left off.

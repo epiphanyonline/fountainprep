@@ -100,7 +100,7 @@ export function kidsLessonAudio(lesson:NonNullable<ReturnType<typeof getKidsCont
   for(const part of a.modelParts??[])keys.add(textClip(part));
   if(a.phoneme)keys.add(soundClip(a.phoneme));
   if(a.listenSound)keys.add(soundClip(a.listenSound));
-  for(const tile of a.tiles??[])keys.add(soundClip(tile));
+  for(const tile of a.tileSounds??a.tiles??[])keys.add(soundClip(tile));
  }
  // Only statically prepared audio from this lesson; no service calls or child data.
  return Object.fromEntries([...keys].filter(k=>Object.hasOwn(source,k)&&/^data:audio\/(mpeg|wav);base64,[A-Za-z0-9+/=]+$/.test(source[k])).map(k=>[k,source[k]]));
