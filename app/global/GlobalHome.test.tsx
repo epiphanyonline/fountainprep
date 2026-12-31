@@ -1,6 +1,8 @@
 import {afterEach,describe,expect,it,vi} from "vitest";
 import {renderToStaticMarkup} from "react-dom/server";
 import GlobalHome from "./GlobalHome";
+import {readFileSync} from "node:fs";
+import postcss from "postcss";
 
 afterEach(()=>vi.unstubAllEnvs());
 
@@ -23,6 +25,27 @@ describe("global homepage presentation",()=>{
   expect(html).toContain('href="/financial-education"');
   expect(html).toContain('src="/images/home/final-cta-family.jpg"');
   expect(html).toContain('src="/images/home/hero-family-learning.jpg"');
+ });
+ it("reserves a full text column and a separate credit-link row at mobile and tablet widths",()=>{
+  const css=postcss.parse(readFileSync(new URL("./GlobalHome.module.css",import.meta.url),"utf8"));
+  const areas:Record<string,string>={};
+  css.walkRules(rule=>{
+   if(rule.parent?.type==="root"&&[".walletIcon",".walletCopy",".walletLink"].includes(rule.selector)){
+    rule.walkDecls("grid-area",decl=>{areas[rule.selector]=decl.value;});
+   }
+  });
+  expect(areas).toEqual({".walletIcon":"icon",".walletCopy":"copy",".walletLink":"link"});
+  const layouts:Record<string,Record<string,string>>={};
+  css.walkRules(".wallet",rule=>{
+   const parent=rule.parent;
+   const key=parent?.type==="atrule"?parent.params:"desktop";
+   layouts[key]={};
+   rule.walkDecls(decl=>{layouts[key][decl.prop]=decl.value;});
+  });
+  expect(layouts.desktop.display).toBe("grid");
+  expect(layouts.desktop["grid-template-areas"]).toBe('"icon copy link"');
+  expect(layouts["(max-width: 900px)"]["grid-template-areas"]).toBe('"icon copy" ". link"');
+  expect(layouts["(max-width: 640px)"]["grid-template-columns"]).toBe("41px minmax(0, 1fr)");
  });
  it("preserves release gates and notices",()=>{
   vi.stubEnv("FOUNTAIN_KIDS_ENABLED","false");
