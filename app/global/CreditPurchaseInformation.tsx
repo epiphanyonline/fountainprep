@@ -1,11 +1,11 @@
 "use client";
 import Link from "next/link";
-export default function CreditPurchaseInformation({preview,accepted,onChange}:{preview:boolean;accepted:boolean;onChange:(checked:boolean)=>void}){
+export default function CreditPurchaseInformation({preview,accepted,onChange,localized=false}:{preview:boolean;accepted:boolean;onChange:(checked:boolean)=>void;localized?:boolean}){
  return <section className="mt-4 rounded-xl border border-slate-200 bg-white p-4 text-sm">
   <h3 className="font-semibold">Before purchasing credits</h3>
   {preview&&<p className="mt-1 text-xs text-amber-800">Test purchase information · no real payment.</p>}
   <ul className="mt-2 list-disc space-y-1.5 pl-5 text-slate-700">
-   <li>One-off purchase in GBP. No recurring charges. Credits are added after Stripe confirms payment.</li>
+   <li>{localized?"One-off purchase. GBP is our base price; Stripe may offer payment in your local currency, including any applicable conversion fee. Confirm the final amount and currency before paying.":"One-off purchase in GBP."} No recurring charges. Credits are added after Stripe confirms payment.</li>
    <li>Credits are for AI learning only. Standard replies use 1 credit; detailed replies and available audio reviews use 2 credits.</li>
    <li>Credits are linked to your account and cannot be transferred or exchanged for cash. Temporary daily or monthly capacity limits do not remove your purchased credits.</li>
    <li>AI responses may be inaccurate. No exam result, job offer or official qualification is guaranteed.</li>

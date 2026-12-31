@@ -13,6 +13,12 @@ function event(type:string,object:unknown){return {type,livemode:false,data:{obj
 describe("AI credit payment isolation",()=>{
  it("offers twice the original credits without changing the GBP prices",()=>expect(CREDIT_PACKS.map(p=>[p.credits,p.amount])).toEqual([[40,299],[120,699],[300,1499]]));
  it("accepts exact Stripe-confirmed test payment",()=>expect(verifiedCreditPayment(session,"test",user)).toEqual({p_id:order,p_environment:"test",p_user_id:user,p_session:session.id,p_intent:"pi_example",p_amount:299,p_currency:"gbp"}));
+ it("keeps GBP fulfilment with Stripe local currency presentment metadata",async()=>{
+  const localized={...session,presentment_details:{presentment_amount:419,presentment_currency:"usd"}} as Stripe.Checkout.Session;
+  const rpc=vi.fn().mockResolvedValue({data:true,error:null});
+  expect(await fulfilCreditPayment({rpc} as never,gateway({presentment_details:{presentment_amount:419,presentment_currency:"usd"}}) as never,localized,"test",user)).toBe(true);
+  expect(rpc).toHaveBeenCalledExactlyOnceWith("fountain_global_fulfil_credit_order",{p_id:order,p_environment:"test",p_user_id:user,p_session:session.id,p_intent:"pi_example",p_amount:299,p_currency:"gbp"});
+ });
  it("rejects live/test mismatch, unpaid, tampered total, currency, ownership, and unrelated bookings",()=>{
   expect(verifiedCreditPayment(session,"live")).toBeNull();
   for(const update of [{amount_total:1},{payment_status:"unpaid"},{status:"open"},{currency:"usd"},{client_reference_id:"someone-else"},{metadata:{...session.metadata,payment_type:"academy_purchase"}},{metadata:{...session.metadata,pack:"max"}},{livemode:true},{payment_intent:null}])expect(verifiedCreditPayment({...session,...update} as Stripe.Checkout.Session,"test",user)).toBeNull();
