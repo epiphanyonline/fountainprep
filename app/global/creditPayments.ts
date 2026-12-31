@@ -1,23 +1,27 @@
 import type Stripe from "stripe";
 import type {SupabaseClient} from "@supabase/supabase-js";
-import {creditPack,PAYMENT_TYPE,validUuid} from "./creditPacks";
+import {creditPack,isCreditCurrency,PAYMENT_TYPE,validUuid} from "./creditPacks";
 
 export type CreditEnvironment="test"|"live";
 export function verifiedCreditPayment(session:Stripe.Checkout.Session,mode:CreditEnvironment,expectedUser?:string){
- const m=session.metadata,pack=creditPack(m?.pack);
+ const m=session.metadata,currency=session.currency;
+ if(!isCreditCurrency(currency))return null;
+ const pack=creditPack(m?.pack,currency);
  if(m?.payment_type!==PAYMENT_TYPE||m.environment!==mode||session.livemode!==(mode==="live")||
    session.mode!=="payment"||session.payment_status!=="paid"||session.status!=="complete"||
    !validUuid(m.user_id)||!validUuid(m.order_id)||!pack||session.client_reference_id!==m.user_id||
-   (expectedUser&&m.user_id!==expectedUser)||session.amount_total!==pack.amount||session.currency!=="gbp"||
+   (expectedUser&&m.user_id!==expectedUser)||session.amount_total!==pack.amount||
    typeof session.payment_intent!=="string"||!session.payment_intent.startsWith("pi_")||!session.id.startsWith(mode==="live"?"cs_live_":"cs_test_"))return null;
- return {p_id:m.order_id,p_environment:mode,p_user_id:m.user_id,p_session:session.id,p_intent:session.payment_intent,p_amount:pack.amount,p_currency:"gbp"};
+ return {p_id:m.order_id,p_environment:mode,p_user_id:m.user_id,p_session:session.id,p_intent:session.payment_intent,p_amount:pack.amount,p_currency:currency};
 }
 type StripeReader=Pick<Stripe,"paymentIntents"|"charges">;
 function creditIntentMetadata(intent:Stripe.PaymentIntent,mode:CreditEnvironment){
- const m=intent.metadata,pack=creditPack(m?.pack);
+ const m=intent.metadata,currency=intent.currency;
+ if(!isCreditCurrency(currency))return null;
+ const pack=creditPack(m?.pack,currency);
  if(m?.payment_type!==PAYMENT_TYPE||m.environment!==mode||intent.livemode!==(mode==="live")||
-   !validUuid(m.user_id)||!validUuid(m.order_id)||!pack||intent.amount!==pack.amount||intent.currency!=="gbp")return null;
- return {p_id:m.order_id,p_user_id:m.user_id,p_environment:mode,p_intent:intent.id,p_amount:pack.amount,p_currency:"gbp"};
+   !validUuid(m.user_id)||!validUuid(m.order_id)||!pack||intent.amount!==pack.amount)return null;
+ return {p_id:m.order_id,p_user_id:m.user_id,p_environment:mode,p_intent:intent.id,p_amount:pack.amount,p_currency:currency};
 }
 async function reviewCreditIntent(db:SupabaseClient,intent:Stripe.PaymentIntent,mode:CreditEnvironment){
  const metadata=creditIntentMetadata(intent,mode);
@@ -33,7 +37,7 @@ async function settleCreditPayment(db:SupabaseClient,gateway:StripeReader,sessio
  const intent=await gateway.paymentIntents.retrieve(verified.p_intent,{expand:["latest_charge.balance_transaction"]});
  const metadata=creditIntentMetadata(intent,mode);
  if(!metadata||metadata.p_id!==verified.p_id||metadata.p_user_id!==verified.p_user_id||
-   metadata.p_intent!==verified.p_intent||metadata.p_amount!==verified.p_amount)return "invalid";
+   metadata.p_intent!==verified.p_intent||metadata.p_amount!==verified.p_amount||metadata.p_currency!==verified.p_currency)return "invalid";
  const charge=intent.latest_charge;
  if(!charge||typeof charge==="string"||charge.livemode!==intent.livemode)return "invalid";
  if(charge.disputed||charge.refunded||charge.amount_refunded>0){
@@ -48,7 +52,8 @@ async function settleCreditPayment(db:SupabaseClient,gateway:StripeReader,sessio
    const balance=charge.balance_transaction;
    if(balance&&typeof balance!=="string"&&balance.currency==="gbp"&&Number.isSafeInteger(balance.fee)&&balance.fee>=0){
      // Finance telemetry must not invalidate an already committed fulfilment.
-     try{await db.from("fountain_global_credit_orders").update({stripe_fee_pence:balance.fee}).eq("id",verified.p_id).eq("environment",mode).eq("stripe_intent_id",verified.p_intent);}catch{/* dashboard shows a fee estimate until reconciled */}
+     try{const telemetry=verified.p_currency==="usd"?Number.isSafeInteger(balance.amount)&&balance.amount>0?{stripe_fee_pence:balance.fee,settled_gbp_amount_pence:balance.amount}:null:{stripe_fee_pence:balance.fee};
+       if(telemetry)await db.from("fountain_global_credit_orders").update(telemetry).eq("id",verified.p_id).eq("environment",mode).eq("stripe_intent_id",verified.p_intent);}catch{/* dashboard shows a fee estimate until reconciled */}
    }
  }
  return data===true?"paid":"invalid";

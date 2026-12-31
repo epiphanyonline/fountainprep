@@ -19,6 +19,24 @@ describe("AI credit payment isolation",()=>{
   expect(await fulfilCreditPayment({rpc} as never,gateway({presentment_details:{presentment_amount:419,presentment_currency:"usd"}}) as never,localized,"test",user)).toBe(true);
   expect(rpc).toHaveBeenCalledExactlyOnceWith("fountain_global_fulfil_credit_order",{p_id:order,p_environment:"test",p_user_id:user,p_session:session.id,p_intent:"pi_example",p_amount:299,p_currency:"gbp"});
  });
+ it("fulfils exact USD amounts and rejects tampered currency or amount",async()=>{
+  const usdSession={...session,amount_total:399,currency:"usd"} as Stripe.Checkout.Session;
+  const usdCharge={...charge,currency:"usd",amount_captured:399};
+  const g=gateway({amount:399,amount_received:399,currency:"usd",latest_charge:usdCharge});
+  const rpc=vi.fn().mockResolvedValue({data:true,error:null});
+  expect(await fulfilCreditPayment({rpc} as never,g as never,usdSession,"test",user)).toBe(true);
+  expect(rpc).toHaveBeenCalledExactlyOnceWith("fountain_global_fulfil_credit_order",{p_id:order,p_environment:"test",p_user_id:user,p_session:session.id,p_intent:"pi_example",p_amount:399,p_currency:"usd"});
+  expect(verifiedCreditPayment({...usdSession,amount_total:299},"test")).toBeNull();
+  expect(verifiedCreditPayment({...usdSession,currency:"gbp"},"test")).toBeNull();
+  expect(await fulfilCreditPayment({rpc} as never,gateway() as never,usdSession,"test",user)).toBe(false);
+ });
+ it("routes USD refunds to review in original currency",async()=>{
+  const s={...session,currency:"usd",amount_total:399} as Stripe.Checkout.Session;
+  const g=gateway({currency:"usd",amount:399,amount_received:399,latest_charge:{...charge,currency:"usd",amount_captured:399,refunded:true,amount_refunded:399}});
+  const rpc=vi.fn().mockResolvedValue({data:true,error:null});
+  expect(await fulfilCreditPayment({rpc} as never,g as never,s,"test",user)).toBe(false);
+  expect(rpc).toHaveBeenCalledExactlyOnceWith("fountain_global_review_credit_intent",{p_id:order,p_user_id:user,p_environment:"test",p_intent:"pi_example",p_amount:399,p_currency:"usd"});
+ });
  it("rejects live/test mismatch, unpaid, tampered total, currency, ownership, and unrelated bookings",()=>{
   expect(verifiedCreditPayment(session,"live")).toBeNull();
   for(const update of [{amount_total:1},{payment_status:"unpaid"},{status:"open"},{currency:"usd"},{client_reference_id:"someone-else"},{metadata:{...session.metadata,payment_type:"academy_purchase"}},{metadata:{...session.metadata,pack:"max"}},{livemode:true},{payment_intent:null}])expect(verifiedCreditPayment({...session,...update} as Stripe.Checkout.Session,"test",user)).toBeNull();
