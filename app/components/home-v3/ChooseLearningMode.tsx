@@ -39,13 +39,13 @@ export default function ChooseLearningMode() {
 
             <p>
               Explore subjects including Maths, English,
-              Science, Coding and Nigerian languages.
+              Physics and Nigerian languages.
             </p>
 
             <ul>
               <li>Academic subjects</li>
-              <li>Yoruba, Igbo and Hausa</li>
-              <li>Coding and future skills</li>
+              <li>Yoruba and Igbo</li>
+
               <li>Learning matched to your child</li>
             </ul>
 

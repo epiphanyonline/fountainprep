@@ -1,5 +1,6 @@
 ﻿'use client'
 import Link from 'next/link'
+import { LIVE_LANGUAGES } from '../../config/liveSubjects'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { FormEvent, Suspense, useState } from 'react'
 import { supabase } from '../../lib/supabase'
@@ -35,7 +36,7 @@ const countryOptions = [
     timezone: 'Europe/London',
   },
 ]
-const languages = ['Yoruba', 'Igbo', 'Hausa']
+const languages = LIVE_LANGUAGES
 const goals = [
   'Speak confidently',
   'Reconnect with family',
@@ -285,7 +286,7 @@ function AdultLearnerSignupContent() {
 <p>
   {isFinancialLiteracy
     ? 'Create your account to access self-paced Financial Literacy lessons and track your progress.'
-    : 'Create an account to book private Yoruba, Igbo or Hausa lessons and manage your own learning journey.'}
+    : 'Create an account to book private Yoruba or Igbo lessons and manage your own learning journey.'}
 </p>
         </div>
         <div className="learner-layout">
@@ -547,7 +548,7 @@ function AdultLearnerSignupContent() {
               <div>
                 <span>✓</span>
                 <p>
-                  <strong>Yoruba, Igbo and Hausa</strong>
+                  <strong>Yoruba and Igbo</strong>
                   <small>More African languages are coming soon.</small>
                 </p>
               </div>

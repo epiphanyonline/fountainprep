@@ -122,7 +122,6 @@ function SignupLandingContent() {
       points: [
         "Learn Yoruba",
         "Learn Igbo",
-        "Learn Hausa",
         "Private 1-to-1 lessons",
       ],
       featured: false,

@@ -27,11 +27,7 @@ const languages = [
     text:
       'Develop practical vocabulary, listening skills and conversational confidence through structured language learning.',
   },
-  {
-    name: 'Hausa',
-    text:
-      'Learn useful Hausa for real conversations through guided teaching, speaking practice and cultural context.',
-  },
+
 ]
 
 export default function LanguagesPage() {
@@ -149,7 +145,6 @@ export default function LanguagesPage() {
           <div className="heroLanguages" aria-label="Available Nigerian languages">
             <span className="heroLanguage heroLanguageYoruba">Yoruba</span>
             <span className="heroLanguage heroLanguageIgbo">Igbo</span>
-            <span className="heroLanguage heroLanguageHausa">Hausa</span>
           </div>
 
           <p className="lead">
@@ -202,7 +197,7 @@ export default function LanguagesPage() {
 
             <span>
               <b>✓</b>
-              Yoruba · Igbo · Hausa
+              Yoruba · Igbo
             </span>
 
             <span>
@@ -257,8 +252,7 @@ export default function LanguagesPage() {
           <p>
             Build the confidence to
             understand, respond and hold
-            real conversations in Yoruba,
-            Igbo or Hausa.
+            real conversations in Yoruba or Igbo.
           </p>
         </div>
 
@@ -331,8 +325,7 @@ export default function LanguagesPage() {
             </h3>
 
             <p>
-              Start with Yoruba, Igbo or
-              Hausa and choose the learning
+              Start with Yoruba or Igbo and choose the learning
               path that suits your child.
             </p>
           </article>
@@ -658,8 +651,7 @@ export default function LanguagesPage() {
           </h2>
 
           <p>
-            Start with Yoruba, Igbo or
-            Hausa and build the confidence
+            Start with Yoruba or Igbo and build the confidence
             to speak, understand and
             connect.
           </p>

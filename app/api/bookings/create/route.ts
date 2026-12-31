@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { stripe } from '../../../lib/stripe'
+import { isLiveSubject } from '../../../config/liveSubjects'
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -143,7 +144,7 @@ export async function POST(req: Request) {
       .maybeSingle()
 
     if (subjectError) throw subjectError
-    if (!subject) throw new RequestError('The selected subject is not available.', 400)
+    if (!subject || !isLiveSubject(subject.name)) throw new RequestError('The selected subject is not currently offered for new live lessons.', 400)
 
     const { data: slotRows, error: slotError } = await supabaseAdmin
       .from('tutor_availability_slots')
@@ -553,6 +554,25 @@ async function validateTutorWeeklyEligibility(
     }
   }
 
+  // Enforce the same public tutor eligibility as the schedule screen.
+  // This applies only to creating new bookings, not existing lessons or payments.
+  const { data: listedTutor, error: listedError } = await supabaseAdmin
+    .from('vw_safe_tutor_profiles').select('id').eq('id', tutorId).maybeSingle()
+  if (listedError) throw listedError
+  if (!listedTutor) throw new RequestError('This tutor is not currently accepting new bookings.', 409)
+
+  const { data: approvedAssignments, error: assignmentError } = await supabaseAdmin
+    .from('tutor_subjects')
+    .select('learning_level_id')
+    .eq('tutor_id', tutorId)
+    .in('subject_id', eligibleSubjectIds)
+    .eq('approved_by_admin', true)
+    .eq('is_active', true)
+  if (assignmentError) throw assignmentError
+  if (!approvedAssignments?.length) {
+    throw new RequestError('This tutor is not approved for the selected subject.', 409)
+  }
+
   const { data: weeklyRows, error } =
     await supabaseAdmin
       .from('tutor_weekly_availability')
@@ -600,7 +620,7 @@ async function validateTutorWeeklyEligibility(
   ) {
     const levelIds = Array.from(
       new Set(
-        rows
+        [...rows, ...approvedAssignments]
           .map((row) => row.learning_level_id)
           .filter(Boolean) as string[]
       )
@@ -627,6 +647,13 @@ async function validateTutorWeeklyEligibility(
           .map((level) => level.id)
       )
     }
+  }
+
+  if (!isLanguage && !approvedAssignments.some(assignment =>
+    !assignment.learning_level_id || assignment.learning_level_id === studentLevelId ||
+    allAgesIds.has(assignment.learning_level_id)
+  )) {
+    throw new RequestError('This tutor is not approved for the selected learning level.', 409)
   }
 
   function timeToMinutes(value: string) {

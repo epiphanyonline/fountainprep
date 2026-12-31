@@ -59,6 +59,8 @@ const plans = [
 const subjectLabels: Record<string, string> = {
   maths: 'Maths',
   english: 'English',
+  mathematics: 'Maths',
+  physics: 'Physics',
   science: 'Science',
   coding: 'Coding',
   music: 'Music',

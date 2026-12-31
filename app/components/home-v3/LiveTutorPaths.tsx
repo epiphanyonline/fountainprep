@@ -6,26 +6,19 @@ const paths = [
     kicker: "LIVE TUTORS · LANGUAGES",
     title: "Language Tutors",
     text: "Build speaking confidence and connection through personal live lessons.",
-    subjects: ["Yoruba", "Igbo", "Hausa", "French", "Spanish"],
-    href: "/subjects?category=languages",
+    subjects: ["Yoruba", "Igbo"],
+    href: "/subjects?category=language",
     imageClass: styles.liveLanguage,
   },
   {
     kicker: "LIVE TUTORS · ACADEMICS",
     title: "Academic Tutors",
     text: "Personal support for stronger foundations, school confidence and progress.",
-    subjects: ["Maths", "English", "Science", "Primary", "Secondary"],
+    subjects: ["Maths", "English", "Physics"],
     href: "/subjects?category=academic",
     imageClass: styles.liveAcademic,
   },
-  {
-    kicker: "LIVE TUTORS · CREATIVE SKILLS",
-    title: "Creative & Technology Tutors",
-    text: "Develop creativity, problem-solving and practical digital capability.",
-    subjects: ["Coding", "Music", "Digital Skills"],
-    href: "/subjects?category=creative",
-    imageClass: styles.liveCreative,
-  },
+
 ];
 
 export default function LiveTutorPaths() {

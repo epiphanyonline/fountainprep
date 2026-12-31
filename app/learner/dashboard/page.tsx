@@ -166,7 +166,7 @@ export default function LearnerDashboardPage() {
                   {learner.subjects_needed || 'Choose your language'}
                 </strong>
                 <p>
-                  Yoruba, Igbo and Hausa lessons are currently available.
+                  Yoruba and Igbo lessons are currently available.
                 </p>
               </article>
 
@@ -198,7 +198,7 @@ export default function LearnerDashboardPage() {
                 <span>🌍</span>
                 <h2>Book a language lesson</h2>
                 <p>
-                  Choose Yoruba, Igbo or Hausa and continue to lesson plans.
+                  Choose Yoruba or Igbo and continue to lesson plans.
                 </p>
                 <strong>Start booking →</strong>
               </Link>

@@ -4,6 +4,7 @@ import { Suspense, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useSearchParams } from 'next/navigation'
 import { supabase } from '../../../lib/supabase'
+import { isLiveSubject } from '../../../config/liveSubjects'
 
 type Lesson = {
   id: string
@@ -67,6 +68,7 @@ function SubjectCurriculumContent() {
 
   async function loadCurriculum() {
     setLoading(true)
+    if (slug === "physics") { setSubject(null); setLoading(false); return; }
 
     const { data } = await supabase
       .from('curriculum_subjects')
@@ -132,6 +134,21 @@ function SubjectCurriculumContent() {
     return <main style={styles.page}>Loading curriculum...</main>
   }
 
+  if (slug === "physics") {
+    return <main style={styles.page}><section style={styles.hero}>
+      <p style={styles.kicker}>Live physics · Upper Primary</p>
+      <h1 style={styles.title}>Physics learning outline</h1>
+      <p style={styles.subtitle}>Explore the physical world with a tutor through observation, reasoning and age-appropriate problem solving.</p>
+      <ul style={{textAlign: "left", lineHeight: 1.9}}>
+        <li>Forces, motion and magnets</li><li>Light, shadows and sound</li><li>Energy, simple electric circuits and measurement</li>
+      </ul>
+      <div style={styles.actions}>
+        <Link href={studentId ? `/pricing?studentId=${encodeURIComponent(studentId)}&subjectId=physics` : "/start?subject=Physics"} style={styles.button}>Book a Physics tutor</Link>
+        <Link href="/subjects" style={styles.secondary}>Back to Subjects</Link>
+      </div>
+    </section></main>
+  }
+
   if (!subject) {
     return (
       <main style={styles.page}>
@@ -177,7 +194,7 @@ function SubjectCurriculumContent() {
     >
       Start Yoruba AI Lesson
     </Link>
-  ) : (
+  ) : isLiveSubject(subject.name) ? (
     <Link
       href={`/pricing${
         studentId
@@ -188,7 +205,7 @@ function SubjectCurriculumContent() {
     >
       Choose Learning Plan
     </Link>
-  )}
+  ) : null}
 </div>
  </section>
 

@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { LIVE_SUBJECTS } from '../../config/liveSubjects'
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '../../lib/supabase'
@@ -81,7 +82,7 @@ const helpfulLinks = [
   { label: 'Schedule', href: '/schedule' },
 ]
 
-const recommendedSubjects = ['Yoruba', 'Maths', 'English', 'Science', 'Coding', 'Music']
+const recommendedSubjects = LIVE_SUBJECTS
 
 export default function ParentDashboardPage() {
   const router = useRouter()

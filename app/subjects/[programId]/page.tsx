@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { supabase } from '../../lib/supabase'
+import { isLiveSubject } from '../../config/liveSubjects'
 
 type SubjectProgram = {
   id: string
@@ -143,6 +144,12 @@ export default function SubjectProgramDetailPage() {
         return
       }
 
+      const selectedSubject = Array.isArray(programRow.subjects) ? programRow.subjects[0] : programRow.subjects
+      if (!isLiveSubject((selectedSubject as { name?: string } | null)?.name)) {
+        setMessage('This subject is not currently offered for new live lessons.')
+        setLoading(false)
+        return
+      }
       const cleanProgram = {
         ...programRow,
         subjects: Array.isArray((programRow as any).subjects)
@@ -156,6 +163,11 @@ export default function SubjectProgramDetailPage() {
       if (studentRow.learning_level_id !== cleanProgram.learning_level_id) {
         setMessage('This subject does not match the selected child learning level.')
         setLoading(false)
+        return
+      }
+
+      if (cleanProgram.subjects?.name === 'Physics') {
+        router.replace(`/pricing?studentId=${encodeURIComponent(studentId)}&subjectId=${encodeURIComponent(cleanProgram.subject_id)}&programId=${encodeURIComponent(cleanProgram.id)}`)
         return
       }
 

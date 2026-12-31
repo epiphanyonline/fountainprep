@@ -13,19 +13,12 @@ const outcomes = [
   {
     title: "Academic Excellence",
     description:
-      "Build confidence in Maths, English and Science with structured support from expert tutors.",
+      "Build confidence in Maths, English and Physics with structured support from expert tutors.",
     href: "/subjects",
     className: styles.outcomeAcademic,
     kicker: "Confidence",
   },
-  {
-    title: "Coding & Future Skills",
-    description:
-      "Help your child understand technology, solve problems and build practical coding skills with personal guidance.",
-    href: "/subjects",
-    className: styles.outcomeCoding,
-    kicker: "Create",
-  },
+
 ];
 
 export default function OutcomeGrid() {

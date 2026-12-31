@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LIVE_SUBJECTS } from "../config/liveSubjects";
 
 export const metadata = {
   title: "Live Tutoring Plans | FountainPrep",
@@ -206,20 +207,12 @@ export default function PlansPage() {
           </h2>
 
           <span>
-            Choose from academic subjects, coding and
-            languages including Yoruba, Igbo and Hausa.
+            Choose from Maths, English, Physics, Yoruba and Igbo.
           </span>
         </div>
 
         <div className="subjectPills">
-          <span>Maths</span>
-          <span>English</span>
-          <span>Science</span>
-          <span>Physics</span>
-          <span>Coding</span>
-          <span>Yoruba</span>
-          <span>Igbo</span>
-          <span>Hausa</span>
+          {LIVE_SUBJECTS.map(subject => <span key={subject}>{subject}</span>)}
         </div>
 
         <Link

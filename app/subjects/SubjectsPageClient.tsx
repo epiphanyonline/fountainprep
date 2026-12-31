@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "../lib/supabase";
+import { isLiveSubject } from "../config/liveSubjects";
 
 type Student = {
   id: string;
@@ -63,34 +64,11 @@ const catalogueSubjects = [
       "Phonics, reading fluency, comprehension, grammar, spelling, creative writing, handwriting support, and structured writing practice.",
   },
   {
-    name: "Science",
+    name: "Physics",
     category: "Academic",
-    benefit:
-      "Helps children understand the world through simple, clear explanations.",
-    childImprovement:
-      "Children improve curiosity, observation skills, scientific vocabulary, and confidence answering school science questions.",
-    taught:
-      "Living things, materials, forces, plants, animals, environment, simple experiments, and science reasoning.",
-  },
-  {
-    name: "Coding",
-    category: "Skill",
-    benefit:
-      "Introduces children to logic, creativity, and digital problem-solving.",
-    childImprovement:
-      "Children develop better logical thinking, patience, sequencing, creativity, and confidence using technology productively.",
-    taught:
-      "Beginner coding concepts, sequencing, loops, simple games, block coding, problem-solving, and digital confidence.",
-  },
-  {
-    name: "Music",
-    category: "Skill",
-    benefit:
-      "Supports creativity, rhythm, listening skills, and self-expression.",
-    childImprovement:
-      "Children gain confidence, focus, memory, rhythm awareness, and creative expression through structured music learning.",
-    taught:
-      "Rhythm, pitch, singing basics, listening skills, simple notation, practice routines, and age-appropriate music activities.",
+    benefit: "Develops understanding of forces, energy, light, sound and the physical world.",
+    childImprovement: "Learners practise explaining observations, making predictions and solving age-appropriate physics problems.",
+    taught: "Forces and motion, magnets, light and shadows, sound, simple circuits, measurement and energy. Currently offered at Upper Primary level.",
   },
   {
     name: "Yoruba",
@@ -111,16 +89,7 @@ const catalogueSubjects = [
     taught:
       "Greetings, names, numbers, family words, common phrases, pronunciation, songs, and cultural learning.",
   },
-  {
-    name: "Hausa",
-    category: "Language",
-    benefit:
-      "Introduces children to Hausa language, greetings, and cultural expression.",
-    childImprovement:
-      "Children become more confident recognising and using simple Hausa words, greetings, and everyday expressions.",
-    taught:
-      "Greetings, numbers, basic vocabulary, pronunciation, simple sentences, songs, and cultural context.",
-  },
+
 ];
 
 function toSubjectSlug(value: string) {
@@ -133,7 +102,7 @@ function toSubjectSlug(value: string) {
 }
 
 function normaliseCategoryFilter(value: string | null) {
-  const match = ["Academic", "Skill", "Language"].find(
+  const match = ["Academic", "Language"].find(
     (category) => category.toLowerCase() === value?.toLowerCase(),
   );
 
@@ -173,7 +142,7 @@ export default function SubjectsPageClient() {
   );
   const [subjectFilter, setSubjectFilter] = useState(requestedSubject);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [selectedProgramId, setSelectedProgramId] = useState("");
+  const [selectedProgramId, setSelectedProgramId] = useState(isLiveSubject(requestedSubject) ? requestedSubject === "mathematics" ? "maths" : requestedSubject : "");
 
   useEffect(() => {
     async function loadData() {
@@ -292,7 +261,7 @@ export default function SubjectsPageClient() {
           : (row.learning_levels ?? null),
       })) as SubjectProgram[];
 
-      setPrograms(cleanPrograms);
+      setPrograms(cleanPrograms.filter((program) => isLiveSubject(program.subjects?.name)));
       setMessage("");
       setLoading(false);
     }
@@ -308,7 +277,7 @@ export default function SubjectsPageClient() {
   const personalised = Boolean(student);
 
   const categories = useMemo(() => {
-    if (programs.length === 0) return ["All", "Academic", "Skill", "Language"];
+    if (programs.length === 0) return ["All", "Academic", "Language"];
 
     const unique = Array.from(
       new Set(
@@ -379,11 +348,9 @@ export default function SubjectsPageClient() {
     if (normalised === "all")
       return "Explore the full FountainPrep learning catalogue";
     if (normalised === "academic")
-      return "Maths, English, Science and school support";
-    if (normalised === "skill")
-      return "Coding, Music and confidence-building skills";
+      return "Maths, English, Physics and school support";
     if (normalised === "language")
-      return "Yoruba, Igbo, Hausa and cultural connection";
+      return "Yoruba, Igbo and cultural connection";
 
     return "Explore this learning pathway";
   }
@@ -409,12 +376,14 @@ const selectedBookingSubject =
     (subject) => toSubjectSlug(subject.name) === selectedProgramId,
   ) ?? null;
 
+const eligibleBookingSubject = selectedBookingSubject?.name === "Physics" && level?.name !== "Upper Primary" ? null : selectedBookingSubject;
+
 function continueToPricing() {
-  if (!student?.id || !selectedBookingSubject) return;
+  if (!student?.id || !eligibleBookingSubject) return;
 
   const params = new URLSearchParams({
     studentId: student.id,
-    subjectId: toSubjectSlug(selectedBookingSubject.name),
+    subjectId: toSubjectSlug(eligibleBookingSubject.name),
   });
 
   router.push(`/pricing?${params.toString()}`);
@@ -477,12 +446,12 @@ function continueToPricing() {
 
               <select
                 id="booking-subject"
-                value={selectedProgramId}
+                value={eligibleBookingSubject ? selectedProgramId : ""}
                 onChange={(event) => setSelectedProgramId(event.target.value)}
               >
                 <option value="">Select a subject</option>
 
-                {catalogueSubjects.map((subject) => (
+                {catalogueSubjects.filter(subject => subject.name !== "Physics" || level?.name === "Upper Primary").map((subject) => (
   <option
     key={subject.name}
     value={toSubjectSlug(subject.name)}
@@ -492,12 +461,12 @@ function continueToPricing() {
 ))}
               </select>
 
-              {selectedBookingSubject ? (
+              {eligibleBookingSubject ? (
                 <div className="selected-subject">
                   <div>
                     <span>Selected subject</span>
                     <strong>
-                      {selectedBookingSubject.name}
+                      {eligibleBookingSubject.name}
                     </strong>
                   </div>
 
@@ -513,7 +482,7 @@ function continueToPricing() {
               <button
                 type="button"
                 className="continue-button"
-                disabled={!selectedBookingSubject}
+                disabled={!eligibleBookingSubject}
                 onClick={continueToPricing}
               >
                 Continue to Plans →
@@ -524,10 +493,10 @@ function continueToPricing() {
               <p>Want to learn more before choosing?</p>
 
               <div>
-                {selectedBookingSubject ? (
+                {eligibleBookingSubject ? (
                   <Link
                     href={curriculumLink(
-  selectedBookingSubject.name,
+  eligibleBookingSubject.name,
   student.id,
 )}
                   >

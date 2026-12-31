@@ -307,9 +307,9 @@ setCurrency(
       }
 
       const tutorMap = new Map(safeTutorRows.map((tutor) => [tutor.id, tutor]))
-      let subjectTutorIds = safeTutorIds
+      let subjectTutorIds: string[] = []
 
-      const { data: tutorSubjectRows } = await supabase
+      const { data: tutorSubjectRows, error: tutorSubjectError } = await supabase
         .from('tutor_subjects')
         .select('tutor_id, subject_id, learning_level_id, approved_by_admin, is_active')
         .in('subject_id', subjectIds)
@@ -317,6 +317,11 @@ setCurrency(
         .eq('approved_by_admin', true)
         .eq('is_active', true)
 
+      if (tutorSubjectError) {
+        setMessage("Could not check the approved tutor assignments. Please try again.");
+        setLoading(false);
+        return;
+      }
       if (tutorSubjectRows?.length) {
         subjectTutorIds = Array.from(
           new Set(

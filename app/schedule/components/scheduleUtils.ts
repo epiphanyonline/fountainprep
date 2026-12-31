@@ -1,5 +1,6 @@
 import { supabase } from '../../lib/supabase'
 import type { SafeTutor, Slot, SubjectRow, TutorProfile } from './ScheduleTypes'
+import { isLiveSubject } from "../../config/liveSubjects";
 import { LANGUAGE_NAMES } from "../../config/languages";
 
 export const FIRST_LESSON_NOTICE_HOURS = 72
@@ -24,6 +25,7 @@ export const subjectLabels: Record<string, string> = {
   maths: 'Maths',
   mathematics: 'Maths',
   english: 'English',
+  physics: 'Physics',
   science: 'Science',
   coding: 'Coding',
   music: 'Music',
@@ -61,6 +63,7 @@ export async function resolveSubject(subjectIdParam: string): Promise<{
     }
 
     const primary = data as SubjectRow
+    if (!primary.is_active || !isLiveSubject(primary.name)) return { primarySubject: null, matchingSubjects: [], errorMessage: "This subject is not currently offered for new live lessons." }
     const canonical = normaliseSubjectName(primary.name)
     const aliases = mathsNames.includes(canonical) ? mathsNames : [canonical]
 
@@ -77,6 +80,7 @@ export async function resolveSubject(subjectIdParam: string): Promise<{
   }
 
   const requested = subjectLabels[subjectIdParam.toLowerCase()] || subjectIdParam
+  if (!isLiveSubject(requested)) return { primarySubject: null, matchingSubjects: [], errorMessage: "This subject is not currently offered for new live lessons." }
   const canonical = normaliseSubjectName(requested)
   const aliases = mathsNames.includes(canonical) ? mathsNames : [canonical]
 

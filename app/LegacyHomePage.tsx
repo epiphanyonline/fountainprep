@@ -107,7 +107,7 @@ function WelcomeBanner() {
             🌍 Nigerian Language Lessons
           </h3>
           <p className="mt-1 text-sm text-slate-600">
-            Explore Yoruba, Igbo and Hausa lessons
+            Explore Yoruba and Igbo lessons
             for children and learners worldwide.
           </p>
           <p className="mt-2 text-sm font-semibold text-purple-700">
