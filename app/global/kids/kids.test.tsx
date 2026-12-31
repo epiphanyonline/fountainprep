@@ -82,9 +82,11 @@ describe("Fountain Kids 30-day curriculum",()=>{
   expect(response.headers.get("Content-Security-Policy")).toContain("img-src data:");
   expect(response.headers.get("Content-Security-Policy")).toContain("frame-ancestors 'none'");
   expect(response.headers.get("Permissions-Policy")).toContain("microphone=()");
+  expect(response.headers.get("Permissions-Policy")).toContain("fullscreen=(self)");
   expect(response.headers.get("Cache-Control")).toContain("no-store");
   const html=await response.text();
   expect(html).toContain("Count object");expect(html).toContain("localService");
+  expect(html).toContain("⛶ Full screen");expect(html).toContain("Finish / grown-up");
   expect(html).not.toMatch(/facebook\.net|googletagmanager|clarity\.ms|localStorage|getUserMedia|\/global\?learn=credits|<form/);
   expect(html).toContain("sessionStorage");
   expect(html).not.toMatch(/fetch\(|XMLHttpRequest|WebSocket/);
@@ -140,10 +142,10 @@ describe("interactive lesson runtime",()=>{
  it("executes the learning script, counts, corrects a wrong answer, completes and restarts",async()=>{
   const {runInNewContext}=await import("node:vm");
   class El{
-   textContent="";className="";disabled=false;type="";style:Record<string,string>={};attributes:Record<string,string>={};children:El[]=[];handlers:Record<string,()=>void>={};
+   textContent="";className="";disabled=false;type="";style:Record<string,string>={};attributes:Record<string,string>={};children:El[]=[];handlers:Record<string,()=>void|Promise<void>>={};
    classList={add:(v:string)=>{this.className+=" "+v;},remove:(v:string)=>{this.className=this.className.split(" ").filter(x=>x!==v).join(" ");}};
    setAttribute(k:string,v:string){this.attributes[k]=v;}getAttribute(k:string){return this.attributes[k];}removeAttribute(k:string){delete this.attributes[k];}
-   addEventListener(k:string,h:()=>void){this.handlers[k]=h;}click(){if(!this.disabled)this.handlers.click?.();}
+   addEventListener(k:string,h:()=>void|Promise<void>){this.handlers[k]=h;}click(){if(!this.disabled)return this.handlers.click?.();}
    replaceChildren(){this.children=[];this.textContent="";}append(v:El){this.children.push(v);}querySelectorAll(){return this.children;}focus(){}
   }
   for(const lesson of allKidsLessons){
@@ -154,8 +156,31 @@ describe("interactive lesson runtime",()=>{
    const played:string[]=[];class MockAudio{src="";onended:(()=>void)|null=null;onerror:(()=>void)|null=null;pause(){}play(){played.push(this.src);return Promise.resolve();}}
    const elements=new Map<string,El>();const get=(id:string)=>{if(!elements.has(id))elements.set(id,new El());return elements.get(id)!;};
    const storage=new Map<string,string>();
-   const reload=()=>{elements.clear();runInNewContext(script!,{Audio:MockAudio,document:{getElementById:get,createElement:()=>new El(),querySelector:()=>get("progress")},window:{addEventListener:()=>{}},sessionStorage:{getItem:(k:string)=>storage.get(k)??null,setItem:(k:string,v:string)=>storage.set(k,v)}});};
+   const events=new Map<string,(event:{key?:string})=>void>();
+   const root=new El() as El&{requestFullscreen?:()=>Promise<void>};
+   const doc={getElementById:get,createElement:()=>new El(),querySelector:()=>get("progress"),documentElement:root,fullscreenEnabled:true,fullscreenElement:null as El|null,addEventListener:(name:string,fn:(event:{key?:string})=>void)=>events.set(name,fn),exitFullscreen:async()=>{doc.fullscreenElement=null;events.get("fullscreenchange")?.({});}};
+   const reload=()=>{elements.clear();doc.fullscreenElement=null;events.clear();runInNewContext(script!,{Audio:MockAudio,document:doc,window:{addEventListener:()=>{}},sessionStorage:{getItem:(k:string)=>storage.get(k)??null,setItem:(k:string,v:string)=>storage.set(k,v)}});};
    reload();
+   // Exercise standard fullscreen, OS/browser escape, denial and no-API fallback.
+   if(["reading-1","reading-26","maths-1"].includes(lesson.id)){
+    const step=get("step").textContent,playedBefore=played.length;
+    if(lesson.id==="reading-1"){
+     root.requestFullscreen=async()=>{doc.fullscreenElement=root;events.get("fullscreenchange")?.({});};
+     await get("screenToggle").click();
+     expect(root.getAttribute("data-learning-view")).toBe("native");expect(get("screenToggle").textContent).toBe("↙ Exit full screen");
+     expect(get("screenToggle").getAttribute("aria-pressed")).toBe("true");
+     await get("screenToggle").click();expect(root.getAttribute("data-learning-view")).toBe("normal");
+     await get("screenToggle").click();await doc.exitFullscreen();expect(root.getAttribute("data-learning-view")).toBe("normal");
+    }else{
+     if(lesson.id==="reading-26")root.requestFullscreen=async()=>{throw new Error("Browser denied fullscreen")};
+     await get("screenToggle").click();expect(root.getAttribute("data-learning-view")).toBe("focus");
+     expect(get("screenToggle").textContent).toBe("↙ Exit focus mode");expect(get("screenNote").textContent).toContain("navigation bars");
+     await get("screenToggle").click();expect(root.getAttribute("data-learning-view")).toBe("normal");
+     await get("screenToggle").click();events.get("keydown")?.({key:"Escape"});expect(root.getAttribute("data-learning-view")).toBe("normal");
+    }
+    expect(get("step").textContent).toBe(step);expect(played.length).toBe(playedBefore);
+    expect(get("screenToggle").getAttribute("aria-pressed")).toBe("false");
+   }
    lesson.activities.forEach((a,j)=>{
     const recordedSoundChoice=!!a.listenSound&&!!bank["sound|"+a.listenSound]&&!!bank["text|"+soundChoicePrompt];
     expect(get("question").textContent).toBe(recordedSoundChoice?soundChoicePrompt:a.prompt);
