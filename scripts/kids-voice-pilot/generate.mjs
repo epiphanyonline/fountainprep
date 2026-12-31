@@ -10,7 +10,7 @@ const {default:WebSocket}=await import('ws');
 const modelId='openai/gpt-realtime-mini';
 const model=gateway.experimental_realtime(modelId);
 const wanted=JSON.parse(readFileSync(new URL('./keys.json',import.meta.url),'utf8'));
-if(!Array.isArray(wanted)||wanted.length>40||new Set(wanted).size!==wanted.length||wanted.some(k=>typeof k!=='string'||k.length>180||!(/^(text|sound)\|/.test(k))))throw new Error('Invalid finite recording list');
+if(!Array.isArray(wanted)||wanted.length>100||new Set(wanted).size!==wanted.length||wanted.some(k=>typeof k!=='string'||k.length>240||!(/^(text|sound)\|/.test(k))))throw new Error('Invalid finite recording list');
 if(spawnSync(ffmpeg.path,['-version'],{stdio:'ignore'}).status!==0)throw Error('MP3 encoder unavailable');
 const sounds={
  m:'Hold the pure voiced nasal /m/ sound for about one second with lips closed, like the first sound in moon; no vowel, no letter name em.',
@@ -20,6 +20,33 @@ const sounds={
  i:'Produce the short vowel /ɪ/ as at the beginning of ink and middle of sit, not eye or ee.',
  n:'Hold the pure voiced nasal /n/ like the beginning of nest, tongue behind the upper teeth, no extra vowel or letter name en.'
 };
+Object.assign(sounds,{
+  "p": "Produce a single brief unvoiced /p/ release, as at the start of pin, without an added vowel or letter name.",
+  "f": "Sustain the pure unvoiced fricative /f/ for about one second, as at the start of fan. No vowel or letter name.",
+  "o": "Produce one short British English /ɒ/ vowel, as at the beginning of on or in pot. Not the letter name oh.",
+  "c": "Produce the brief unvoiced /k/ stop, as at the beginning of cat, with no added vowel.",
+  "d": "Produce the brief voiced /d/ as at the start of dog, no extra vowel.",
+  "h": "Produce a short unvoiced /h/ breath sound, as at the beginning of hat, not the letter name.",
+  "e": "Produce the short English /ɛ/ vowel, as in egg and bed, not the letter name.",
+  "r": "Produce the initial British English /ɹ/ sound of red, without adding a vowel, not the letter name.",
+  "u": "Produce the short British English /ʌ/ vowel, as in up and cup, not the letter name.",
+  "b": "Produce a brief voiced /b/ stop as at the beginning of bat, no added vowel or letter name.",
+  "l": "Sustain the pure voiced /l/ sound, as at the start of lip, with no added vowel or letter name.",
+  "g": "Produce the brief voiced /ɡ/ sound as at the start of gap, no extra vowel.",
+  "k": "Produce a brief unvoiced /k/ release, as at the start of kit, with no extra vowel.",
+  "ck": "Produce a single brief /k/ sound, as at the end of duck, no extra vowel.",
+  "j": "Produce the brief /dʒ/ sound as at the start of jam, not jay, no added vowel.",
+  "v": "Sustain pure voiced /v/ for about one second, as at the start of van, without adding a vowel.",
+  "w": "Produce the short voiced /w/ glide as the first sound of wet. No other vowel or letter name.",
+  "y": "Produce the short /j/ glide as the first sound of yes, without adding any vowel.",
+  "x": "Produce the joined /ks/ sounds as at the end of box, no vowel, not the letter name ex.",
+  "z": "Sustain a voiced /z/ buzzing sound as at the start of zip, no extra vowel.",
+  "qu": "Produce the joined /kw/ sounds as the beginning of quit, but no vowel and no letter names.",
+  "sh": "Sustain the pure unvoiced /ʃ/ sound, as at the start of ship, no extra vowel.",
+  "ch": "Produce the brief unvoiced /tʃ/ affricate as at the start of chip, no extra vowel.",
+  "th": "Sustain the pure unvoiced /θ/ sound as at the start of thin, with tongue lightly between teeth, no vowel.",
+  "ng": "Sustain the pure voiced velar nasal /ŋ/ sound as at the end of ring, no extra g release or vowel."
+});
 const promptFor=k=>k.startsWith('sound|')?
  'You are recording one English phonics reference for a young learner. British English. '+sounds[k.slice(6)]+' Make the isolated sound once, then stop. No other words, explanation, greeting, or imitation of the letter name.':
  'Record the following text verbatim, once, as naturally spoken British English at a normal pace. No stretching, no repetitions, no other speech: '+JSON.stringify(k.slice(5));
@@ -31,7 +58,7 @@ async function generate(key){
  const pcm=await new Promise((resolve,reject)=>{
   const ws=new WebSocket(config.url,config.protocols);
   let settled=false,count=0;
-  const timeout=setTimeout(()=>end(Error('Voice session timed out')),30000);
+  const timeout=setTimeout(()=>end(Error('Voice session timed out')),45000);
   function end(err,b){if(settled)return;settled=true;clearTimeout(timeout);try{ws.close()}catch{};err?reject(err):resolve(b)}
   const send=async event=>ws.send(JSON.stringify(await model.serializeClientEvent(event)));
   ws.on('open',async()=>{
@@ -51,7 +78,7 @@ async function generate(key){
      if(e.type==='audio-transcript-delta'&&typeof e.delta==='string')transcript+=e.delta;
      if(e.type==='audio-delta'){
       const part=typeof e.delta==='string'?Buffer.from(e.delta,'base64'):Buffer.from(e.delta);
-      count+=part.length;if(count>576000)return end(Error('Audio exceeds pilot length'));chunks.push(part);
+      count+=part.length;if(count>1440000)return end(Error('Audio exceeds pilot length'));chunks.push(part);
      }
      if(e.type==='response-done'){
       const status=e.status??raw.response?.status;
@@ -80,5 +107,5 @@ if(part.length)parts.push(part);
 for(let i=0;i<parts.length;i++)await writeFile('dist/part-'+i+'.json',JSON.stringify(parts[i]));
 await writeFile('dist/index.json',JSON.stringify({model:modelId,count:clips.length,expected:wanted.length,parts:parts.length,failed:failure,clips:clips.map(({src,...meta})=>meta)}));
 const esc=s=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-await writeFile('dist/index.html','<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fountain Kids recordings</title><style>body{font:16px system-ui;background:#f4efff;margin:0;padding:22px;color:#292040}main{max-width:700px;margin:auto}h1{color:#5e2bae}article{background:white;border-radius:16px;padding:18px;margin:12px 0}audio{width:100%}small{color:#655c70}</style><main><h1>Fountain Kids voice recordings</h1><p>Grown-up review • opening three reading and maths days. These are candidates; check individual sounds before release. Replays use no AI credit.</p>'+clips.map(c=>'<article><h2>'+esc(c.key.startsWith('sound|')?'Sound: '+c.key.slice(6):c.key.slice(5))+'</h2><audio controls preload="none" src="'+c.src+'"></audio><small>'+c.seconds.toFixed(1)+' s · '+esc(c.transcript)+'</small></article>').join('')+'</main></html>');
+await writeFile('dist/index.html','<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fountain Kids recordings</title><style>body{font:16px system-ui;background:#f4efff;margin:0;padding:22px;color:#292040}main{max-width:700px;margin:auto}h1{color:#5e2bae}article{background:white;border-radius:16px;padding:18px;margin:12px 0}audio{width:100%}small{color:#655c70}</style><main><h1>Fountain Kids voice recordings</h1><p>Grown-up review • expanded reading and maths curriculum. These are candidates; check individual sounds before release. Replays use no AI credit.</p>'+clips.map(c=>'<article><h2>'+esc(c.key.startsWith('sound|')?'Sound: '+c.key.slice(6):c.key.slice(5))+'</h2><audio controls preload="none" src="'+c.src+'"></audio><small>'+c.seconds.toFixed(1)+' s · '+esc(c.transcript)+'</small></article>').join('')+'</main></html>');
 console.log('Completed '+clips.length+' of '+wanted.length+' fixed clips; '+failure.length+' failed.');
