@@ -1,3 +1,4 @@
+import {createHash} from "node:crypto";
 import {kidsPageAccess} from "../access";
 import {kidsLesson} from "../catalogue";
 import {kidsPlayDocument} from "../lessonDocument";
@@ -10,5 +11,6 @@ export async function GET(request:Request){
  const {user,mode}=access;
  const {data,error}=await user.db.from("fountain_kids_unlocks").select("lesson_id").eq("user_id",user.id).eq("environment",mode).eq("lesson_id",lesson.id).maybeSingle();
  if(error||!data)return Response.redirect(new URL("/global?learn=kids",request.url),303);
- return kidsPlayDocument(lesson.id);
+ const progressScope=createHash("sha256").update("fountain-kids:"+mode+":"+user.id).digest("hex");
+ return kidsPlayDocument(lesson.id,false,progressScope);
 }

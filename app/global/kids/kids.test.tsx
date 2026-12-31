@@ -54,7 +54,7 @@ describe("Fountain Kids 30-day curriculum",()=>{
   vi.stubEnv("FOUNTAIN_KIDS_ENABLED","true");
   try{expect(renderToStaticMarkup(<GlobalHome mode="live"/>)).toContain("/global?learn=kids")}finally{vi.unstubAllEnvs();}
  });
- it("isolates lesson content from trackers, microphone, uploads, storage and network requests",async()=>{
+ it("isolates lesson content from trackers, microphone, persistent storage and network requests",async()=>{
   const response=kidsPlayDocument("maths-1");
   expect(response.headers.get("Content-Security-Policy")).toContain("connect-src 'none'");
   expect(response.headers.get("Content-Security-Policy")).toContain("media-src data:");
@@ -63,7 +63,8 @@ describe("Fountain Kids 30-day curriculum",()=>{
   expect(response.headers.get("Cache-Control")).toContain("no-store");
   const html=await response.text();
   expect(html).toContain("Count object");expect(html).toContain("localService");
-  expect(html).not.toMatch(/facebook\.net|googletagmanager|clarity\.ms|localStorage|sessionStorage|getUserMedia|\/global\?learn=credits|<form/);
+  expect(html).not.toMatch(/facebook\.net|googletagmanager|clarity\.ms|localStorage|getUserMedia|\/global\?learn=credits|<form/);
+  expect(html).toContain("sessionStorage");
   expect(html).not.toMatch(/fetch\(|XMLHttpRequest|WebSocket/);
   expect(kidsPlayDocument("invalid").status).toBe(404);
   const demo=await kidsDemoDocument().text();
@@ -125,8 +126,9 @@ describe("interactive lesson runtime",()=>{
    const bank=kidsLessonAudio(lesson);
    const played:string[]=[];class MockAudio{src="";onended:(()=>void)|null=null;onerror:(()=>void)|null=null;pause(){}play(){played.push(this.src);return Promise.resolve();}}
    const elements=new Map<string,El>();const get=(id:string)=>{if(!elements.has(id))elements.set(id,new El());return elements.get(id)!;};
-   runInNewContext(script!,{Audio:MockAudio,document:{getElementById:get,createElement:()=>new El(),querySelector:()=>get("progress")},window:{addEventListener:()=>{}}});
-   get("next").click();
+   const storage=new Map<string,string>();
+   const reload=()=>{elements.clear();runInNewContext(script!,{Audio:MockAudio,document:{getElementById:get,createElement:()=>new El(),querySelector:()=>get("progress")},window:{addEventListener:()=>{}},sessionStorage:{getItem:(k:string)=>storage.get(k)??null,setItem:(k:string,v:string)=>storage.set(k,v)}});};
+   reload();
    lesson.activities.forEach((a,j)=>{
     const recordedSoundChoice=!!a.listenSound&&!!bank["sound|"+a.listenSound]&&!!bank["text|"+soundChoicePrompt];
     expect(get("question").textContent).toBe(recordedSoundChoice?soundChoicePrompt:a.prompt);
@@ -136,12 +138,23 @@ describe("interactive lesson runtime",()=>{
     if(a.phoneme&&a.independent){const before=played.length;get("phoneme").click();expect(played.length).toBe(before);}
     if(recordedSoundChoice){get("phoneme").click();expect(played.at(-1)).toBe(bank["sound|"+a.listenSound]);}
     if(a.count&&a.visual){get("visual").children[0].click();expect(get("feedback").textContent).toContain("Counted 1");}
-    if(j===0){get("options").children.find((_,i)=>i!==a.answer)!.click();expect(get("feedback").textContent).toContain("Good try!");}
+    if(j===0){get("options").children.find((_,i)=>i!==a.answer)!.click();expect(get("feedback").textContent).toContain(a.oral?"Let’s practise again.":"Good try!");}
     get("options").children[a.answer].click();
     expect(get("feedback").textContent).toContain("Great work!");
     get("next").click();
+    if(j===1){ // Revisit completed work and reopen exactly where the child left off.
+      const step=get("step").textContent;
+      reload();expect(get("step").textContent).toBe(step);
+      get("previous").click();expect(get("step").textContent).toContain("Activity 2 of");
+      expect(get("options").children.every(b=>b.disabled)).toBe(true);
+      get("next").click();expect(get("step").textContent).toBe(step);
+    }
    });
-   expect(get("score").textContent).toContain("First-try activities: "+(lesson.activities.length-1)+" of "+lesson.activities.length+".");
+   const choices=lesson.activities.filter(a=>!a.oral).length,oral=lesson.activities.length-choices;
+   if(choices)expect(get("score").textContent).toContain("First-try choice activities: "+(choices-(lesson.activities[0].oral?0:1))+" of "+choices+".");
+   if(oral)expect(get("score").textContent).toContain("Speaking and reading practice: "+oral+" completed");
+   if(oral)expect(get("score").textContent).not.toContain("Grown-up confirmed");
+   reload();expect(get("score").textContent).toContain(oral?"Speaking and reading practice":"First-try choice activities");
    get("repeat").click();
    expect(get("question").textContent).toBe(lesson.activities[0].prompt);
   }
