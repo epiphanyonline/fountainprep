@@ -97,6 +97,7 @@ export function kidsLessonAudio(lesson:NonNullable<ReturnType<typeof getKidsCont
  for(const a of lesson.activities){
   keys.add(textClip(a.spoken||a.prompt));keys.add(textClip(a.prompt));
   if(a.model)keys.add(textClip(a.model));
+  for(const part of a.modelParts??[])keys.add(textClip(part));
   if(a.phoneme)keys.add(soundClip(a.phoneme));
   if(a.listenSound)keys.add(soundClip(a.listenSound));
   for(const tile of a.tiles??[])keys.add(soundClip(tile));

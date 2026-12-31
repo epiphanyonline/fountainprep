@@ -1,5 +1,6 @@
 import {kidsCatalogue,kidsLesson} from "./catalogue";
-export type Activity={prompt:string;visual:string;choices:readonly string[];answer:number;hint:string;spoken?:string;count?:boolean;oral?:boolean;tiles?:string[];guide?:string;model?:string;groups?:number[];remove?:number;worked?:string;independent?:boolean;phoneme?:string;listenSound?:string};
+import {advancedReadingLesson} from "./advancedReading";
+export type Activity={prompt:string;visual:string;choices:readonly string[];answer:number;hint:string;spoken?:string;count?:boolean;oral?:boolean;tiles?:string[];guide?:string;model?:string;groups?:number[];remove?:number;worked?:string;independent?:boolean;phoneme?:string;listenSound?:string;readingText?:boolean;storyArt?:"hill"|"pond"|"lunch"|"chick";storyTitle?:string;modelParts?:string[]};
 export type Lesson={intro:string;parent:string;activities:Activity[]};
 const Q=(prompt:string,visual:string,choices:string[],answer:number,hint:string,extra:Partial<Activity>={}):Activity=>({prompt,visual,choices,answer,hint,...extra});
 const oral=(prompt:string,visual:string,guide:string,model?:string,tiles?:string[],independent=false):Activity=>Q(prompt,visual,["I’ve practised","Help me practise"],0,guide,{oral:true,guide,model,tiles,independent});
@@ -41,14 +42,10 @@ const readingPlan:{sounds:string[];words:string[];line?:string;meaning?:[string,
  {sounds:[],words:["sand","hand","tent","nest","jump","milk"],line:"A frog can jump.",review:true},
  {sounds:[],words:["stop","spin","step","frog","clap","swim"],line:"Sam can clap.",review:true},
  {sounds:[],words:["bell","hill","doll","mess","hiss","fuzz"],line:"A bell can ring.",review:true},
- {sounds:[],words:["rabbit","picnic","sunset","kitten","napkin","basket"],line:"A rabbit can hop.",review:true},
- {sounds:[],words:["pond","best","sand","shop","quick","chest"],line:"Ben can sit on a bench. A duck can swim in a pond.",review:true},
- {sounds:[],words:["red","bag","map","hill","rest","jog"],line:"Sam has a red bag. Pat has a map. Sam and Pat jog up a hill. Sam and Pat sit.",meaning:["What colour is the bag?",["Red","Pink","Black"],0]},
- {sounds:[],words:["frog","pond","rock","jump","splash","swim"],line:"A frog sat on a rock. A frog can jump. Splash! A frog can swim in a pond.",meaning:["Where did the frog sit?",["On a rock","In a bag","On a bed"],0]},
- {sounds:[],words:["lunch","box","plum","bun","drink","milk"],line:"Ben has a lunch box. Ben has a plum and a bun. Ben can sip milk.",meaning:["What can Ben drink?",["Milk","Jam","Sand"],0]},
- {sounds:[],words:["mend","flap","twin","rush","chest","wing","quick"],line:"A chick has a thin wing. A chick can run in a pen. A rabbit can hop past a pen.",meaning:["Which animal can hop past a pen?",["A rabbit","A fish","A moth"],0],review:true},
+
 ];
 function readingLesson(day:number):Lesson{
+ if(day>=25)return advancedReadingLesson(day);
  const p=readingPlan[day-1],prior=readingPlan.slice(0,day-1).flatMap(x=>x.sounds);
  const activities:Activity[]=[];
  // Prior-day retrieval; teach new graphemes explicitly, then decode without pictures.
@@ -80,7 +77,7 @@ function readingLesson(day:number):Lesson{
   activities.push(sentence(p.line,day>=26));
  }
  if(p.meaning){const [prompt,options,answer]=p.meaning;activities.push(Q(prompt,p.line??"",options,answer,"Read the text again and look for the detail.",{guide:"Ask the question aloud after your child reads the text."}));}
- return {intro:day===30?"Today, let your child read new words and a new passage before listening to any model.":p.sounds.length?"We will practise letter sounds, join them into words, and then read aloud.":"Today we will recall familiar sounds and read new words. Take your time.",parent:"Work for about 10–20 minutes, or split practice into shorter sessions. Model pure sounds without an added vowel. Ask your child to say sounds and words aloud, then choose whether they did so independently. The Listen button plays recorded instruction and letter sounds when available. Use the grown-up guide only for any missing sound or extra help. Repeat any difficult sound, blend or text. No guessing from pictures. Progress is a teaching check, not automated speech assessment.",activities};
+ return {intro:day===30?"Today, let your child read new words and a new passage before listening to any model.":p.sounds.length?"We will practise letter sounds, join them into words, and then read aloud.":"Today we will recall familiar sounds and read new words. Take your time.",parent:"Work for about 10–20 minutes, or split practice into shorter sessions. Model pure sounds without an added vowel. Ask your child to say sounds and words aloud. They can practise without repeating adult approval. The Listen button plays recorded instruction and letter sounds when available. Use the grown-up guide only for any missing sound or extra help. Repeat any difficult sound, blend or text. No guessing from pictures. Progress is a teaching check, not automated speech assessment.",activities};
 }
 const numQ=(prompt:string,visual:string,n:number,hint:string,i:number,extra:Partial<Activity>={})=>{
  const other=[Math.max(0,n-1),n+1,n+2].filter(x=>x!==n).slice(0,2);

@@ -44,6 +44,27 @@ describe("Fountain Kids 30-day curriculum",()=>{
    }
   }
  });
+ it("starts advanced lessons with the skills their titles promise, not single-letter drills",()=>{
+  const advanced=Array.from({length:6},(_,i)=>getKidsContent("reading-"+(25+i))!);
+  for(const [i,l] of advanced.entries()){
+   expect(l.activities.every(a=>!a.phoneme&&!a.listenSound),l.id).toBe(true);
+   expect(l.activities[0].independent,l.id).toBe(true);
+   expect(l.activities.some(a=>a.readingText&&a.oral&&a.visual.includes(".")),l.id).toBe(true);
+   if(i>=1)expect(l.activities[0].visual).toMatch(/\s.*[.!?]/);
+   if(i>=2){
+    const passages=l.activities.filter(a=>a.oral&&a.readingText);
+    expect(passages.length,l.id).toBeGreaterThanOrEqual(2);
+    for(const p of passages)expect(p.visual.match(/[.!?]/g)!.length,l.id).toBeGreaterThanOrEqual(3);
+    expect(l.activities.filter(a=>!a.oral&&a.readingText).length,l.id).toBeGreaterThanOrEqual(4);
+   }
+  }
+  expect(advanced[0].activities.slice(0,6).every(a=>a.visual.length>=6)).toBe(true);
+  expect(advanced[1].activities.filter(a=>a.oral&&a.readingText).length).toBeGreaterThanOrEqual(6);
+  expect(advanced[3].activities.filter(a=>a.storyArt).length).toBe(2);
+  expect(advanced[5].activities.every(a=>a.independent)).toBe(true);
+  const earlierPassages=new Set(advanced.slice(0,5).flatMap(l=>l.activities.filter(a=>a.oral).map(a=>a.visual)));
+  expect(advanced[5].activities.filter(a=>a.oral).every(a=>!earlierPassages.has(a.visual))).toBe(true);
+ });
  it("gates production entry independently and only enables free demo on the preview branch",()=>{
   expect(kidsEnabled({})).toBe(false);
   expect(kidsEnabled({FOUNTAIN_KIDS_ENABLED:"true"})).toBe(true);
@@ -58,6 +79,7 @@ describe("Fountain Kids 30-day curriculum",()=>{
   const response=kidsPlayDocument("maths-1");
   expect(response.headers.get("Content-Security-Policy")).toContain("connect-src 'none'");
   expect(response.headers.get("Content-Security-Policy")).toContain("media-src data:");
+  expect(response.headers.get("Content-Security-Policy")).toContain("img-src data:");
   expect(response.headers.get("Content-Security-Policy")).toContain("frame-ancestors 'none'");
   expect(response.headers.get("Permissions-Policy")).toContain("microphone=()");
   expect(response.headers.get("Cache-Control")).toContain("no-store");
@@ -86,7 +108,12 @@ describe("Fountain Kids 30-day curriculum",()=>{
    for(const a of lesson.activities){
     const key="text|"+(a.listenSound?soundChoicePrompt:a.spoken||a.prompt);
     expect(clips[key],lesson.id+" instruction "+key).toMatch(/^data:audio\/mpeg;base64,/);
-    if(a.model)expect(clips["text|"+a.model],lesson.id+" model "+a.model).toBeTruthy();
+    if(a.model){
+     if(a.modelParts?.length){
+      expect(a.modelParts.join(" ")).toBe(a.model);
+      for(const part of a.modelParts)expect(clips["text|"+part],lesson.id+" model segment "+part).toBeTruthy();
+     }else expect(clips["text|"+a.model],lesson.id+" model "+a.model).toBeTruthy();
+    }
     for(const sound of [a.phoneme,a.listenSound,...(a.tiles??[])].filter(Boolean)){
      expect(clips["sound|"+sound],lesson.id+" sound "+sound).toBeTruthy();
     }
@@ -138,9 +165,15 @@ describe("interactive lesson runtime",()=>{
     if(a.phoneme&&a.independent){const before=played.length;get("phoneme").click();expect(played.length).toBe(before);}
     if(recordedSoundChoice){get("phoneme").click();expect(played.at(-1)).toBe(bank["sound|"+a.listenSound]);}
     if(a.count&&a.visual){get("visual").children[0].click();expect(get("feedback").textContent).toContain("Counted 1");}
+    if(a.readingText&&a.oral&&a.independent){
+      const before=played.length;get("model").click();expect(played.length).toBe(before);
+      if(a.storyArt)expect(get("storyImage").children).toHaveLength(0);
+    }
     if(j===0){get("options").children.find((_,i)=>i!==a.answer)!.click();expect(get("feedback").textContent).toContain(a.oral?"Let’s practise again.":"Good try!");}
     get("options").children[a.answer].click();
     expect(get("feedback").textContent).toContain("Great work!");
+    if(a.storyArt){expect(get("storyImage").children).toHaveLength(1);}
+    if(a.readingText&&a.oral){get("model").click();expect(played.at(-1)).toBe(bank["text|"+(a.modelParts?.[0]??a.model)]);}
     get("next").click();
     if(j===1){ // Revisit completed work and reopen exactly where the child left off.
       const step=get("step").textContent;
@@ -151,7 +184,7 @@ describe("interactive lesson runtime",()=>{
     }
    });
    const choices=lesson.activities.filter(a=>!a.oral).length,oral=lesson.activities.length-choices;
-   if(choices)expect(get("score").textContent).toContain("First-try choice activities: "+(choices-(lesson.activities[0].oral?0:1))+" of "+choices+".");
+   if(choices)expect(get("score").textContent).toContain((lesson.track==="reading"&&lesson.number>=25?"First-try comprehension questions: ":"First-try choice activities: ")+(choices-(lesson.activities[0].oral?0:1))+" of "+choices+".");
    if(oral)expect(get("score").textContent).toContain("Speaking and reading practice: "+oral+" completed");
    if(oral)expect(get("score").textContent).not.toContain("Grown-up confirmed");
    reload();expect(get("score").textContent).toContain(oral?"Speaking and reading practice":"First-try choice activities");
