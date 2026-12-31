@@ -47,6 +47,7 @@ Object.assign(sounds,{
   "th": "Sustain the pure unvoiced /θ/ sound as at the start of thin, with tongue lightly between teeth, no vowel.",
   "ng": "Sustain the pure voiced velar nasal /ŋ/ sound as at the end of ring, no extra g release or vowel."
 });
+Object.assign(sounds,{p:'Make only the sound /p/: press lips together and release a tiny unvoiced puff, as if beginning to say pin but do not continue into the vowel. Extremely brief. Do not say pee.',y:'Give a short voiced y-glide /j/ at the beginning of yes, without the rest of the word, repeat only once. Do not say why or spell it.'});
 const promptFor=k=>k.startsWith('sound|')?
  'You are recording one English phonics reference for a young learner. British English. '+sounds[k.slice(6)]+' Make the isolated sound once, then stop. No other words, explanation, greeting, or imitation of the letter name.':
  'Record the following text verbatim, once, as naturally spoken British English at a normal pace. No stretching, no repetitions, no other speech: '+JSON.stringify(k.slice(5));
