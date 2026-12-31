@@ -1,7 +1,8 @@
 import {describe,it,expect,vi} from "vitest";
 import {renderToStaticMarkup} from "react-dom/server";
 import {kidsCatalogue,kidsEnabled,kidsLesson,kidsPreview} from "./catalogue";
-import {allKidsLessons} from "./lessons";
+import {allKidsLessons,getKidsContent} from "./lessons";
+import {kidsLessonAudio,soundChoicePrompt} from "./recordedAudio";
 import {kidsDemoDocument,kidsPlayDocument} from "./lessonDocument";
 import GlobalHome from "../GlobalHome";
 import {readFileSync} from "node:fs";
@@ -48,21 +49,34 @@ describe("Fountain Kids 30-day curriculum",()=>{
   expect(kidsEnabled({FOUNTAIN_KIDS_ENABLED:"true"})).toBe(true);
   expect(kidsPreview({VERCEL_ENV:"production",VERCEL_GIT_COMMIT_REF:"preview/fountain-kids-mvp"})).toBe(false);
   expect(kidsPreview({VERCEL_ENV:"preview",VERCEL_GIT_COMMIT_REF:"preview/fountain-kids-mvp"})).toBe(true);
+  expect(kidsPreview({VERCEL_ENV:"preview",VERCEL_GIT_COMMIT_REF:"preview/fountain-kids-voice-integration"})).toBe(true);
+  expect(kidsPreview({VERCEL_ENV:"production",VERCEL_GIT_COMMIT_REF:"preview/fountain-kids-voice-integration"})).toBe(false);
   vi.stubEnv("FOUNTAIN_KIDS_ENABLED","true");
   try{expect(renderToStaticMarkup(<GlobalHome mode="live"/>)).toContain("/global?learn=kids")}finally{vi.unstubAllEnvs();}
  });
  it("isolates lesson content from trackers, microphone, uploads, storage and network requests",async()=>{
   const response=kidsPlayDocument("maths-1");
   expect(response.headers.get("Content-Security-Policy")).toContain("connect-src 'none'");
+  expect(response.headers.get("Content-Security-Policy")).toContain("media-src data:");
   expect(response.headers.get("Content-Security-Policy")).toContain("frame-ancestors 'none'");
   expect(response.headers.get("Permissions-Policy")).toContain("microphone=()");
   expect(response.headers.get("Cache-Control")).toContain("no-store");
   const html=await response.text();
   expect(html).toContain("Count object");expect(html).toContain("localService");
   expect(html).not.toMatch(/facebook\.net|googletagmanager|clarity\.ms|localStorage|sessionStorage|getUserMedia|\/global\?learn=credits|<form/);
+  expect(html).not.toMatch(/fetch\(|XMLHttpRequest|WebSocket/);
   expect(kidsPlayDocument("invalid").status).toBe(404);
   const demo=await kidsDemoDocument().text();
   expect(demo).toContain("Learn to Read");expect(demo).toContain("Maths Confidence");
+ });
+ it("selects only original static inline clips for the current lesson, and distinguishes phonemes from words",()=>{
+  const l=getKidsContent("reading-1")!;
+  const sample="data:audio/mpeg;base64,AAAA";
+  const source={"sound|m":sample,"text|moon":sample,"text|Look at the letter. Say its sound.":sample,"sound|z":sample,"text|Sam":"https://example.org/audio.mp3"};
+  const audio=kidsLessonAudio(l,source);
+  expect(audio).toEqual({"sound|m":sample,"text|moon":sample,"text|Look at the letter. Say its sound.":sample});
+  expect(l.activities.find(a=>a.phoneme==="m")).toBeDefined();
+  expect(l.activities.find(a=>a.listenSound==="m")?.answer).toBeDefined();
  });
  it("reserves and settles a single credit transaction with a unique account entitlement",()=>{
   const sql=readFileSync("docs/ai-tutor/fountain-kids-mvp.sql","utf8");
@@ -94,11 +108,19 @@ describe("interactive lesson runtime",()=>{
    const html=await kidsPlayDocument(lesson.id,true).text();
    const script=html.match(/<script nonce="[^"]+">([\s\S]*?)<\/script>/)?.[1];
    expect(script).toBeTruthy();
+   const bank=kidsLessonAudio(lesson);
+   const played:string[]=[];class MockAudio{src="";onended:(()=>void)|null=null;onerror:(()=>void)|null=null;pause(){}play(){played.push(this.src);return Promise.resolve();}}
    const elements=new Map<string,El>();const get=(id:string)=>{if(!elements.has(id))elements.set(id,new El());return elements.get(id)!;};
-   runInNewContext(script!,{document:{getElementById:get,createElement:()=>new El(),querySelector:()=>get("progress")},window:{addEventListener:()=>{}}});
+   runInNewContext(script!,{Audio:MockAudio,document:{getElementById:get,createElement:()=>new El(),querySelector:()=>get("progress")},window:{addEventListener:()=>{}}});
    get("next").click();
    lesson.activities.forEach((a,j)=>{
-    expect(get("question").textContent).toBe(a.prompt);
+    const recordedSoundChoice=!!a.listenSound&&!!bank["sound|"+a.listenSound]&&!!bank["text|"+soundChoicePrompt];
+    expect(get("question").textContent).toBe(recordedSoundChoice?soundChoicePrompt:a.prompt);
+    if(a.phoneme&&!a.independent&&bank["sound|"+a.phoneme]){
+      get("phoneme").click();expect(played.at(-1)).toBe(bank["sound|"+a.phoneme]);
+    }
+    if(a.phoneme&&a.independent){const before=played.length;get("phoneme").click();expect(played.length).toBe(before);}
+    if(recordedSoundChoice){get("phoneme").click();expect(played.at(-1)).toBe(bank["sound|"+a.listenSound]);}
     if(a.count&&a.visual){get("visual").children[0].click();expect(get("feedback").textContent).toContain("Counted 1");}
     if(j===0){get("options").children.find((_,i)=>i!==a.answer)!.click();expect(get("feedback").textContent).toContain("Good try!");}
     get("options").children[a.answer].click();

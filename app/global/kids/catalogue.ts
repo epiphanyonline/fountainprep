@@ -9,5 +9,5 @@ export const kidsCatalogue=kidsTracks.flatMap(track=>(track.id==="reading"?readi
 export type KidsLessonMeta=typeof kidsCatalogue[number];
 export function kidsLesson(id:unknown){return typeof id==="string"?kidsCatalogue.find(lesson=>lesson.id===id):undefined;}
 export const kidsCost=1;
-export function kidsPreview(env:Record<string,string|undefined>){return env.NODE_ENV==="development"||(env.VERCEL_ENV==="preview"&&env.VERCEL_GIT_COMMIT_REF==="preview/fountain-kids-mvp");}
+export function kidsPreview(env:Record<string,string|undefined>){return env.NODE_ENV==="development"||(env.VERCEL_ENV==="preview"&&["preview/fountain-kids-mvp","preview/fountain-kids-voice-integration"].includes(env.VERCEL_GIT_COMMIT_REF??""));}
 export function kidsEnabled(env:Record<string,string|undefined>){return env.FOUNTAIN_KIDS_ENABLED==="true";}
