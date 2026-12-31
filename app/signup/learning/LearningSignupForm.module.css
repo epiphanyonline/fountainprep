@@ -1,0 +1,44 @@
+/* The legacy site applies width:100% and text-field padding to every input.
+   Override these controls locally, without affecting live-tutoring forms. */
+.choiceRow {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.choiceControl {
+  appearance: auto;
+  width: 20px;
+  min-width: 20px;
+  max-width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  padding: 0;
+  accent-color: #6d28d9;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.choiceControl:focus-visible {
+  outline: 2px solid #7c3aed;
+  outline-offset: 3px;
+  box-shadow: none;
+}
+
+.choiceText {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.link {
+  color: #5b21b6;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.lightLink {
+  color: white;
+}

@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, CheckCircle2, Mail, UserRound, UsersRound } from "lucide-react";
 import { supabase } from "@/app/lib/supabase";
 import { destinationLabel, learningAccount, learningLoginHref, learningMetadata, requiresParent, type LearningAccount } from "./journey";
+import styles from "./LearningSignupForm.module.css";
 
 const inputStyle = "mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 outline-none focus:border-violet-600 focus:ring-2 focus:ring-violet-200";
 
@@ -100,7 +101,7 @@ export default function LearningSignupForm({next, initialAccount}: {next: string
   }
 
   return <main className="mx-auto max-w-2xl px-4 py-8 text-slate-900 sm:px-6 sm:py-12">
-    <Link href="/global" className="inline-flex items-center gap-2 text-sm font-semibold text-violet-800"><ArrowLeft size={16}/> All learning centres</Link>
+    <Link href="/global" className={styles.link + " inline-flex items-center gap-2 text-sm font-semibold"}><ArrowLeft size={16}/> All learning centres</Link>
     <section className="mt-4 overflow-hidden rounded-3xl border border-violet-100 bg-white shadow-sm">
       <header className="bg-gradient-to-br from-[#28124f] to-[#6930be] px-6 py-7 text-white sm:px-8">
         <p className="text-sm font-semibold text-violet-100">Fountain Prep · {destination}</p>
@@ -113,7 +114,7 @@ export default function LearningSignupForm({next, initialAccount}: {next: string
           <div><h2 className="text-lg font-semibold">Verify your email address</h2><p className="mt-1 text-sm leading-relaxed text-slate-600">Check <strong className="break-all">{sentTo}</strong> for the confirmation link. Follow it to continue to {destination}. If you already have an account, sign in instead.</p></div>
         </div>
         <p className="text-sm text-slate-600">Can’t find the email? Check your spam or junk folder.</p>
-        <Link href={loginHref} className="flex w-full items-center justify-center gap-2 rounded-xl bg-violet-700 px-4 py-3 font-semibold text-white">Continue to sign in <ArrowRight size={17}/></Link>
+        <Link href={loginHref} className={styles.lightLink + " flex w-full items-center justify-center gap-2 rounded-xl bg-violet-700 px-4 py-3 font-semibold"}>Continue to sign in <ArrowRight size={17}/></Link>
         <button type="button" disabled={busy} onClick={()=>void resend()} className="w-full rounded-xl border border-violet-200 px-4 py-3 text-sm font-semibold text-violet-800 disabled:opacity-60">{busy ? "Sending…" : "Resend verification email"}</button>
         {notice && <p role="status" className="text-sm text-slate-600">{notice}</p>}
         {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
@@ -121,23 +122,23 @@ export default function LearningSignupForm({next, initialAccount}: {next: string
         {parentOnly ? <div className="flex items-start gap-3 rounded-xl bg-violet-50 p-4 text-sm">
           <UsersRound className="shrink-0 text-violet-700" size={22}/>
           <div><strong>Parent or guardian account</strong><p className="mt-1 text-slate-600">You manage your child’s learning and credits. Use your own name and email.</p></div>
-        </div> : <fieldset>
+        </div> : <fieldset className="min-w-0">
           <legend className="mb-2 text-sm font-semibold">Who is learning?</legend>
           <div className="grid gap-2 sm:grid-cols-2">
-            {([{type:"ADULT_LEARNER",label:"I’m learning",description:"Adult learner, aged 18+",Icon:UserRound},{type:"PARENT",label:"I’m a parent or guardian",description:"Manage learning for my family",Icon:UsersRound}] as const).map(({type,label,description,Icon})=><label key={type} className={"flex cursor-pointer items-start gap-2 rounded-xl border p-3 "+(account===type?"border-violet-600 bg-violet-50":"border-slate-300")}>
-              <input name="learningAccount" type="radio" value={type} checked={account===type} onChange={()=>setAccount(type)} className="mt-1 accent-violet-700" />
-              <div><Icon className="mb-1 text-violet-700" size={20}/><strong className="block text-sm">{label}</strong><span className="text-xs text-slate-600">{description}</span></div>
+            {([{type:"ADULT_LEARNER",label:"I’m learning",description:"Adult learner, aged 18+",Icon:UserRound},{type:"PARENT",label:"I’m a parent or guardian",description:"Manage learning for my family",Icon:UsersRound}] as const).map(({type,label,description,Icon})=><label key={type} className={styles.choiceRow + " rounded-xl border p-3 " + (account===type?"border-violet-600 bg-violet-50":"border-slate-300")}>
+              <input name="learningAccount" type="radio" value={type} checked={account===type} onChange={()=>setAccount(type)} className={styles.choiceControl}/>
+              <div className={styles.choiceText}><Icon className="mb-1 text-violet-700" size={20}/><strong className="block text-sm">{label}</strong><span className="text-xs text-slate-600">{description}</span></div>
             </label>)}
           </div>
         </fieldset>}
         <label className="block text-sm font-semibold">Full name<input className={inputStyle} autoComplete="name" value={name} onChange={e=>setName(e.target.value)} required maxLength={120}/></label>
         <label className="block text-sm font-semibold">Email address<input className={inputStyle} type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} required maxLength={254} placeholder="you@example.com"/></label>
         <label className="block text-sm font-semibold">Password<input className={inputStyle} type="password" autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} required minLength={8} maxLength={128} aria-describedby="learning-password-help"/><span id="learning-password-help" className="mt-1 block text-xs font-normal text-slate-600">At least 8 characters.</span></label>
-        <label className="flex items-start gap-3 text-sm leading-relaxed text-slate-700"><input type="checkbox" className="mt-1 shrink-0 accent-violet-700" required checked={accepted} onChange={e=>setAccepted(e.target.checked)}/><span>I am 18 or older and agree to the <Link href="/terms" target="_blank" rel="noreferrer" className="font-semibold text-violet-800 underline">Terms and Conditions</Link> and <Link href="/data-protection-policy" target="_blank" rel="noreferrer" className="font-semibold text-violet-800 underline">Data Protection Policy</Link>.</span></label>
+        <label className={styles.choiceRow + " rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm leading-relaxed text-slate-700"}><input type="checkbox" className={styles.choiceControl} required checked={accepted} onChange={e=>setAccepted(e.target.checked)}/><span className={styles.choiceText}>I am 18 or older and agree to the <Link href="/terms" target="_blank" rel="noreferrer" className={styles.link + " font-semibold"}>Terms and Conditions</Link> and <Link href="/data-protection-policy" target="_blank" rel="noreferrer" className={styles.link + " font-semibold"}>Data Protection Policy</Link>.</span></label>
         {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
         <button type="submit" disabled={busy || !accepted} className="flex w-full items-center justify-center gap-2 rounded-xl bg-violet-700 px-4 py-3.5 font-semibold text-white disabled:bg-slate-200 disabled:text-slate-500">{busy ? "Creating account…" : "Create free account"} <ArrowRight size={18}/></button>
         <p className="flex items-center gap-2 text-xs text-slate-600"><CheckCircle2 className="shrink-0 text-violet-700" size={16}/> One account for all eligible learning centres.</p>
-        <p className="border-t border-slate-100 pt-4 text-center text-sm text-slate-700">Already have an account? <Link href={loginHref} className="font-semibold text-violet-800 underline">Sign in</Link></p>
+        <p className="border-t border-slate-100 pt-4 text-center text-sm text-slate-700">Already have an account? <Link href={loginHref} className={styles.link + " font-semibold"}>Sign in</Link></p>
       </form>}
     </section>
   </main>;

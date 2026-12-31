@@ -2,6 +2,7 @@ import {describe,it,expect,vi} from "vitest";
 import {renderToStaticMarkup} from "react-dom/server";
 vi.mock("@/app/lib/supabase",()=>({supabase:{}}));
 import LearningSignupForm from "./LearningSignupForm";
+import styles from "./LearningSignupForm.module.css";
 import PilotSession from "@/app/global/PilotSession";
 import {DEFAULT_LEARNING_NEXT, destinationLabel, learningAccount, learningLoginHref, learningMetadata, learningNext, learningSignupHref} from "./journey";
 
@@ -41,6 +42,20 @@ describe("simplified AI registration",()=>{
     for(const label of ["Yoruba","Learning goal","Phone number","Choose a tutor","Country of residence"]) expect(html).not.toContain(label);
     expect(html).toMatch(/type="checkbox"[^>]*required/);
     expect(html).toMatch(/type="submit"[^>]*disabled/);
+  });
+  it("uses the locally sized choice controls for radios and mandatory consent",()=>{
+    const interview=renderToStaticMarkup(<LearningSignupForm next="/global?learn=professional"/>);
+    const kids=renderToStaticMarkup(<LearningSignupForm next="/global?learn=kids"/>);
+    const choiceInputs=(html:string)=>[...html.matchAll(/<input[^>]*type="(?:radio|checkbox)"[^>]*>/g)].map(match=>match[0]);
+    expect(choiceInputs(interview)).toHaveLength(3);
+    expect(choiceInputs(kids)).toHaveLength(1);
+    for(const input of [...choiceInputs(interview), ...choiceInputs(kids)]) {
+      expect(input).toContain(styles.choiceControl);
+    }
+    expect(interview).toContain(styles.choiceRow);
+    expect(kids).toContain(styles.choiceRow);
+    expect(interview).toContain(styles.choiceText);
+    expect(kids).toContain(styles.choiceText);
   });
   it("offers a single free-account entry point while preserving the sign-in link",()=>{
     const next="/global?learn=kids";
