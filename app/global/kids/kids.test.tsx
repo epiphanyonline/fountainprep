@@ -78,6 +78,20 @@ describe("Fountain Kids 30-day curriculum",()=>{
   expect(l.activities.find(a=>a.phoneme==="m")).toBeDefined();
   expect(l.activities.find(a=>a.listenSound==="m")?.answer).toBeDefined();
  });
+ it("provides saved GPT audio for all thirty days of both learning tracks",()=>{
+  for(const lesson of allKidsLessons){
+   const clips=kidsLessonAudio(lesson);
+   expect(clips["text|"+lesson.intro],lesson.id+" introduction").toMatch(/^data:audio\/mpeg;base64,/);
+   for(const a of lesson.activities){
+    const key="text|"+(a.listenSound?soundChoicePrompt:a.spoken||a.prompt);
+    expect(clips[key],lesson.id+" instruction "+key).toMatch(/^data:audio\/mpeg;base64,/);
+    if(a.model)expect(clips["text|"+a.model],lesson.id+" model "+a.model).toBeTruthy();
+    for(const sound of [a.phoneme,a.listenSound,...(a.tiles??[])].filter(Boolean)){
+     expect(clips["sound|"+sound],lesson.id+" sound "+sound).toBeTruthy();
+    }
+   }
+  }
+ });
  it("reserves and settles a single credit transaction with a unique account entitlement",()=>{
   const sql=readFileSync("docs/ai-tutor/fountain-kids-mvp.sql","utf8");
   expect(sql).toContain("primary key(user_id,environment,lesson_id)");
