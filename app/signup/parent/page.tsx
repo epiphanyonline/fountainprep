@@ -4,6 +4,8 @@ import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "../../lib/supabase";
+import LearningSignupForm from "../learning/LearningSignupForm";
+import {learningNext} from "../learning/journey";
 import { sendEmail } from "../../lib/email";
 
 const locationOptions = [
@@ -54,9 +56,15 @@ function safeNextPath(value: string | null) {
 export default function ParentSignupPage() {
   return (
     <Suspense fallback={<SignupLoading />}>
-      <ParentSignupForm />
+      <ParentSignupPageEntry />
     </Suspense>
   );
+}
+
+function ParentSignupPageEntry() {
+  const searchParams = useSearchParams();
+  const next = learningNext(searchParams.get("next"));
+  return next ? <LearningSignupForm key={next} next={next} initialAccount="PARENT"/> : <ParentSignupForm/>;
 }
 
 function ParentSignupForm() {

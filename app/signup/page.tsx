@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
+import LearningSignupForm from "./learning/LearningSignupForm";
+import {learningNext,learningSignupHref} from "./learning/journey";
 
 const defaultParentNext =
   "/parent/students?mode=booking";
@@ -24,9 +26,15 @@ type SignupOption = {
 export default function SignupLandingPage() {
   return (
     <Suspense fallback={<SignupLoading />}>
-      <SignupLandingContent />
+      <SignupEntry />
     </Suspense>
   );
+}
+
+function SignupEntry() {
+  const searchParams = useSearchParams();
+  const next = learningNext(searchParams.get("next"));
+  return next ? <LearningSignupForm key={next} next={next}/> : <SignupLandingContent/>;
 }
 
 function SignupLandingContent() {
@@ -155,16 +163,21 @@ function SignupLandingContent() {
           <h1>
   {isFinancialLiteracySignup
     ? "Who will take the Financial Literacy course?"
-    : "Who are you joining as?"}
+    : !incomingNext ? "How would you like to learn?" : "Who are you joining as?"}
 </h1>
 
           <p>
   {isFinancialLiteracySignup
     ? "Choose whether you're learning yourself or enrolling your child. Your lessons are self-paced, with no tutor booking required."
-    : "Choose the option that best describes who will take or manage live lessons."}
+    : !incomingNext ? "Start AI learning or choose an account for live lessons." : "Choose the option that best describes who will take or manage live lessons."}
 </p>
         </section>
 
+        {!incomingNext && <div className="mb-5 rounded-2xl border border-violet-200 bg-violet-50 p-5">
+          <h2 className="text-lg font-bold text-violet-950">AI learning centres and Fountain Kids</h2>
+          <p className="my-2 text-sm text-slate-700">Start learning with a free account. No tutor booking required.</p>
+          <Link href={learningSignupHref()} className="inline-block rounded-xl bg-violet-700 px-4 py-3 text-sm font-semibold text-white">Create free learning account →</Link>
+        </div>}
         <section className="signupCards">
           {signupOptions.map((option) => (
             <Link

@@ -3,6 +3,8 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { FormEvent, Suspense, useState } from 'react'
 import { supabase } from '../../lib/supabase'
+import LearningSignupForm from "../learning/LearningSignupForm";
+import {learningNext} from "../learning/journey";
 const countryOptions = [
   {
     name: 'United Kingdom',
@@ -45,10 +47,16 @@ const goals = [
 export default function AdultLearnerSignupPage() {
   return (
     <Suspense fallback={<SignupLoading />}>
-      <AdultLearnerSignupContent />
+      <AdultLearnerSignupPageEntry />
     </Suspense>
   )
 }
+function AdultLearnerSignupPageEntry() {
+  const searchParams = useSearchParams();
+  const next = learningNext(searchParams.get("next"));
+  return next ? <LearningSignupForm key={next} next={next} initialAccount="ADULT_LEARNER"/> : <AdultLearnerSignupContent/>;
+}
+
 function AdultLearnerSignupContent() {
   const router = useRouter()
   const searchParams = useSearchParams()

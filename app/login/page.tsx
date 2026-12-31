@@ -1,9 +1,10 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "../lib/supabase";
+import {learningNext,learningSignupHref,learningLoginHref,destinationLabel} from "../signup/learning/journey";
 
 type NoticeType = "success" | "error" | "info";
 
@@ -49,6 +50,18 @@ function LoginForm() {
   const searchParams = useSearchParams();
   const nextPath = safeParentNext(searchParams.get("next"));
   const signupNext = nextPath || "/parent/students?mode=booking";
+  const aiNext = learningNext(nextPath);
+  const welcome = searchParams.get("welcome") === "1";
+  // After email confirmation, Supabase may already have established a verified
+  // session. Only auto-continue for this explicit AI signup callback.
+  useEffect(() => {
+    if (!welcome || !aiNext) return;
+    let cancelled = false;
+    void supabase.auth.getUser().then(({data}) => {
+      if (!cancelled && data.user?.email_confirmed_at) window.location.replace(aiNext);
+    }).catch(() => { /* The normal login form remains available. */ });
+    return () => { cancelled = true; };
+  }, [welcome, aiNext]);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -230,7 +243,7 @@ const [verificationLoading, setVerificationLoading] = useState(false);
     type: "signup",
     email: emailToUse,
     options: {
-      emailRedirectTo: `${siteUrl}/login?next=${encodeURIComponent(
+      emailRedirectTo: aiNext ? siteUrl + learningLoginHref(aiNext, true) : `${siteUrl}/login?next=${encodeURIComponent(
         nextPath || "/parent/dashboard",
       )}`,
     },
@@ -295,13 +308,12 @@ const [verificationLoading, setVerificationLoading] = useState(false);
       <section className="loginShell">
         <div className="brandPanel">
           <p className="eyebrow">Fountain Prep</p>
-          <h1>Welcome back to your learning centre.</h1>
+          <h1>{aiNext ? "Continue your learning journey." : "Welcome back to your learning centre."}</h1>
           <p>
-            Sign in to continue your Fountain Prep journey, manage learning,
-            access progress, and return to the pathway you were using.
+            {aiNext ? "Sign in with your existing Fountain Prep account. Your credits and learning progress stay with you." : "Sign in to continue your Fountain Prep journey, manage learning, access progress, and return to the pathway you were using."}
           </p>
 
-          <div className="trustGrid">
+          {aiNext ? <div className="mt-6 rounded-2xl border border-white/30 p-4 text-sm">Return to {destinationLabel(aiNext)} after signing in.</div> : <div className="trustGrid">
             <div>
               <strong>1-to-1</strong>
               <span>Private tutoring</span>
@@ -314,7 +326,7 @@ const [verificationLoading, setVerificationLoading] = useState(false);
               <strong>Visible</strong>
               <span>Progress updates</span>
             </div>
-          </div>
+          </div>}
         </div>
 
         <div className="card">
@@ -323,7 +335,7 @@ const [verificationLoading, setVerificationLoading] = useState(false);
           <h2>Login</h2>
 
           <p className="subtitle">
-            {nextPath
+            {welcome && aiNext ? "Once your email is verified, sign in to continue learning." : nextPath
               ? "Log in to continue your learning journey."
               : "Access your Fountain Prep account securely."}
           </p>
@@ -423,6 +435,8 @@ const [verificationLoading, setVerificationLoading] = useState(false);
           </div>
 
           <div className="signupLinks">
+            {(aiNext || !nextPath) && <p>New to AI learning?{" "}<Link href={learningSignupHref(aiNext)}>Create a free learning account</Link></p>}
+            {!aiNext && <>
             <p>
               New parent?{" "}
               <Link
@@ -455,6 +469,7 @@ const [verificationLoading, setVerificationLoading] = useState(false);
                 Create tutor account
               </Link>
             </p>
+            </>}
           </div>
         </div>
       </section>
