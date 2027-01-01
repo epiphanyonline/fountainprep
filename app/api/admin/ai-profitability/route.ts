@@ -13,11 +13,12 @@ export async function GET(request:Request){
  const environment=new URL(request.url).searchParams.get("environment")==="test"?"test":"live";
  const result=await db.rpc("fountain_global_profitability",{p_environment:environment});
  if(result.error||!result.data)return reply(503,{error:"Finance data unavailable"});
- const [kids,business,support]=await Promise.all([
+ const [kids,languages,business,support]=await Promise.all([
    db.from("fountain_kids_unlocks").select("lesson_id",{head:true,count:"exact"}).eq("environment",environment),
+   db.from("fountain_language_unlocks").select("lesson_id",{head:true,count:"exact"}).eq("environment",environment),
    db.rpc("fountain_global_business_report",{p_environment:environment}),
    db.rpc("fountain_customer_service_report")
  ]);
- return reply(200,{environment,totals:{...result.data,kidsUnlocks:kids.error?null:kids.count},business:business.error?null:business.data,support:support.error?null:support.data});
+ return reply(200,{environment,totals:{...result.data,kidsUnlocks:kids.error?null:kids.count,languageUnlocks:languages.error?null:languages.count},business:business.error?null:business.data,support:support.error?null:support.data});
  }catch{return reply(503,{error:"Finance data unavailable"});}
 }

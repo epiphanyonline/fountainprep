@@ -19,7 +19,7 @@ export type SupportReport={
 };
 const rate=(n:number,d:number)=>d>0?(100*n/d).toFixed(1)+"%":"—";
 const date=(value:string)=>new Date(value).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short",timeZone:"UTC"})+" UTC";
-const names:Record<string,string>={kids_lesson:"Fountain Kids",text:"Standard AI request",deep:"Extended AI request",voice:"Voice request"};
+const names:Record<string,string>={kids_lesson:"Fountain Kids",language_lesson:"Language lesson unlock",text:"Standard AI request",deep:"Extended AI request",voice:"Voice request"};
 const money=(minor:number,currency:string)=>new Intl.NumberFormat("en-GB",{style:"currency",currency:currency==="usd"?"USD":"GBP"}).format(minor/100);
 function Stat({label,value,note}:{label:string;value:ReactNode;note:string}){
  return <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-4"><p className="text-sm font-medium text-slate-600">{label}</p><p className="mt-1 text-2xl font-bold tabular-nums text-slate-900">{value}</p><p className="mt-1 text-xs text-slate-600">{note}</p></div>;

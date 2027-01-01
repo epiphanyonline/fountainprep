@@ -12,7 +12,7 @@ import InterviewCentre from "./InterviewCentre";
 import ExamPreparationCentre from "./ExamPreparationCentre";
 import {validExam,examName} from "./exam/catalogue";
 import {learningEntryContext,parseLearningContext} from "@/features/ai-tutor/learningContext";
-import {lessonBank} from "./languageLessonBank";
+import {protectedLanguageBank,readLanguageBank,readLanguageEntitlements} from "./languageEntitlements";
 import {referencePreparationEnabled} from "./spitchReference";
 import CreditWallet from "./CreditWallet";
 import CreditAccessProvider,{CreditBalanceLink,CreditGateNotice} from "./CreditAccessProvider";
@@ -56,9 +56,9 @@ export default async function GlobalPage({searchParams}:{searchParams:Promise<{l
   if(learn==="human")return wrap(<>{header}<LiveTutorCentre/></>);
   if(learn==="finance")return wrap(<>{header}<FinancialLiteracyCentre liveEnabled={globalPortalLiveEnabled(process.env)}/></>);
   if(learn==="language"){
-    const {data}=await user.db.from("fountain_global_reference_audio").select("id").eq("status","ready").limit(200);
-    const readyIds=new Set<string>((data??[]).map(row=>row.id));
-    return wrap(<>{header}<GlobalLanguageCentre key={String(language??"")+":"+String(goal??"")} language={language} goal={goal&&["conversation","travel","family","business","education","heritage"].includes(goal)?goal:undefined} lessons={lessonBank(readyIds)} speechPreparationEnabled={user.admin&&referencePreparationEnabled(process.env)} audioEnabled={globalAudioEnabled(process.env)} liveEnabled={globalPortalLiveEnabled(process.env)}/></>);
+    const bank=await readLanguageBank(user.db);
+    const access=mode?await readLanguageEntitlements(user.db,user.id,mode):{verified:false,ids:new Set<string>()};
+    return wrap(<>{header}<GlobalLanguageCentre key={String(language??"")+":"+String(goal??"")} language={language} goal={goal&&["conversation","travel","family","business","education","heritage"].includes(goal)?goal:undefined} lessons={protectedLanguageBank(bank,access.ids)} unlockEnabled={!!mode&&access.verified&&globalPortalLiveEnabled(process.env)} speechPreparationEnabled={user.admin&&referencePreparationEnabled(process.env)} audioEnabled={globalAudioEnabled(process.env)} liveEnabled={globalPortalLiveEnabled(process.env)}/></>);
   }
   if(learn==="finance-tutor")return wrap(<>{header}<FinanceQuestionPage key={typeof topic==="string"?topic:""} liveEnabled={globalPortalLiveEnabled(process.env)} topic={typeof topic==="string"?topic.replace(/[\x00-\x1f]/g," ").trim().slice(0,140):undefined}/></>);
   if(learn&&["general","exam-tutor","language","homework","career-skills","finance-tutor"].includes(learn)){
@@ -72,7 +72,7 @@ export default async function GlobalPage({searchParams}:{searchParams:Promise<{l
      :learn==="general"&&(studyStage||boardLabel||selectedTopic)
      ?"Help me learn "+(selectedTopic||subject||"this subject")+(boardLabel||studyStage?" for "+(boardLabel??studyStage):"")+". Teach step by step with a worked example and check my understanding. Do not claim verified syllabus coverage."
      :learn==="language"&&goalLabel?"Let’s practise "+goalLabel+" conversation.":undefined;
-    return wrap(<>{header}{learn==="finance-tutor"&&<div className="mx-auto max-w-4xl px-5 pb-3"><Link className="font-semibold text-violet-800 underline" href="/financial-education">Open existing Financial Education Academy ↗</Link><p className="text-sm text-slate-600">Existing academy access and payment rules still apply.</p></div>}<UnifiedTutorWorkspace key={learn+":"+String(track??"")+":"+String(language??"")+":"+String(subject??"")+":"+String(stage??"")+":"+String(board??"")+":"+selectedTopic+":"+String(level??"")+":"+String(goal??"")} globalPilot initialTopic={initialTopic} initialContext={context} languageLessons={lessonBank()} liveEnabled={globalPortalLiveEnabled(process.env)}/></>);
+    return wrap(<>{header}{learn==="finance-tutor"&&<div className="mx-auto max-w-4xl px-5 pb-3"><Link className="font-semibold text-violet-800 underline" href="/financial-education">Open existing Financial Education Academy ↗</Link><p className="text-sm text-slate-600">Existing academy access and payment rules still apply.</p></div>}<UnifiedTutorWorkspace key={learn+":"+String(track??"")+":"+String(language??"")+":"+String(subject??"")+":"+String(stage??"")+":"+String(board??"")+":"+selectedTopic+":"+String(level??"")+":"+String(goal??"")} globalPilot initialTopic={initialTopic} initialContext={context} languageLessons={protectedLanguageBank(await readLanguageBank(user.db),mode?(await readLanguageEntitlements(user.db,user.id,mode)).ids:new Set<string>())} liveEnabled={globalPortalLiveEnabled(process.env)}/></>);
   }
   return wrap(<>{header}<GlobalHome mode={mode} aiAvailable={preview||globalPortalLiveEnabled(process.env)}/></>);
 }

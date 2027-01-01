@@ -1,6 +1,7 @@
 import {globalPageUser,globalApiUser,globalReply} from "../../access";
-import {globalPortalEnabled,safeGlobalOrigin} from "@/features/ai-tutor/globalPolicy";
-import {findReferenceCandidate} from "../../languageLessonBank";
+import {globalPortalEnabled,globalWalletMode,safeGlobalOrigin} from "@/features/ai-tutor/globalPolicy";
+import {FREE_LANGUAGE_LESSONS,languageEntitlementKey,readLanguageEntitlements} from "../../languageEntitlements";
+import {findReferenceCandidate,lessonBank} from "../../languageLessonBank";
 import {isReferenceMp3,MAX_REFERENCE_BYTES,referencePreparationEnabled,trialBalanceAllowed} from "../../spitchReference";
 
 export const dynamic="force-dynamic";
@@ -14,6 +15,15 @@ export async function GET(request:Request){
  const user=await globalPageUser();if(!user)return globalReply(403,{error:"not_authorised"});
  const candidate=findReferenceCandidate(new URL(request.url).searchParams.get("id")??"");
  if(!candidate)return globalReply(404,{error:"not_found"});
+ const mode=globalWalletMode(process.env);
+ if(mode&&!user.admin){
+   const matches=(lessonBank()[candidate.language]??[]).map((lesson,index)=>({lesson,index})).filter(({lesson})=>lesson.phrases.some(p=>p.referenceId===candidate.id));
+   if(!matches.some(({index})=>index<FREE_LANGUAGE_LESSONS)){
+     const access=await readLanguageEntitlements(user.db,user.id,mode);
+     if(!access.verified||!matches.some(({lesson})=>access.ids.has(languageEntitlementKey(candidate.language,lesson.id))))return globalReply(403,{error:"lesson_locked"});
+   }
+ }
+
  const {data,error}=await user.db.from(table).select("audio_base64").eq("id",candidate.id).eq("status","ready").maybeSingle();
  if(error||!data?.audio_base64)return globalReply(404,{error:"recording_unavailable"});
  const bytes=new Uint8Array(Buffer.from(data.audio_base64,"base64"));

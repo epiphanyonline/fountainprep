@@ -11,6 +11,7 @@ import {matchesLanguageAnswer} from "./languageAnswer";
 
 export type LanguageLesson = {
   id: string;
+  access?: "free" | "unlocked" | "locked" | "audio_pending";
   unit: string;
   unitId: string;
   title: string;
@@ -26,7 +27,7 @@ const pathway = [
   ["Advanced conversation", "Discuss complex topics, adapt register and use idioms in context"],
 ];
 
-export default function LanguageCourse({ language, lessons, disabled, onPractice, context, liveEnabled = true, audioEnabled=liveEnabled, globalPilot=false, speechPreparationEnabled=false }: {
+export default function LanguageCourse({ language, lessons: suppliedLessons, disabled, onPractice, context, liveEnabled = true, audioEnabled=liveEnabled, globalPilot=false, speechPreparationEnabled=false }: {
   language: string;
   lessons: LanguageLesson[];
   disabled: boolean;
@@ -37,6 +38,7 @@ export default function LanguageCourse({ language, lessons, disabled, onPractice
   globalPilot?: boolean;
   speechPreparationEnabled?:boolean;
 }) {
+  const lessons=suppliedLessons.filter(l=>l.access!=="locked"&&l.access!=="audio_pending");
   const [phraseIndex,setPhraseIndex]=useState(0);
   const [index, setIndex] = useState<number | null>(lessons.length ? 0 : null);
   const lesson = index === null ? undefined : lessons[index];
