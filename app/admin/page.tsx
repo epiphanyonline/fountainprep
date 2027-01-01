@@ -136,8 +136,8 @@ const adminActions = [
     tag: 'Learning',
   },
   {
-    title: 'AI Profitability',
-    text: 'Monitor AI credit sales, model costs, payment fees, outstanding balances and contribution margin.',
+    title: 'AI Business & Customer Service',
+    text: 'Monitor credit sales, customer conversion, learning activity, support enquiries and estimated profitability.',
     href: '/admin/ai-profitability',
     tag: 'Finance',
   },
