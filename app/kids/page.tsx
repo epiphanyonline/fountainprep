@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     title: "Fountain Kids | Little Steps, Big Futures",
     description: "Interactive reading and maths for ages 3–7, guided by a grown-up.",
     url: "https://www.fountainprep.com/kids",
-    images: [{ url: "/images/home/final-cta-family.jpg", alt: "A parent and child learning together" }],
+    images: [{ url: "/images/home/kids-reading-hero.jpg", alt: "A young child and parent exploring a Fountain Kids reading activity" }],
   },
 };
 
@@ -44,8 +44,8 @@ export default function KidsLandingPage() {
               <p role="status" className="mt-5 rounded-xl bg-amber-50 p-3 text-sm text-amber-950">New learning access is temporarily unavailable. <Link href="/" className="underline">Explore Fountain Prep</Link>.</p>
             )}
           </div>
-          <div className="relative min-h-56 self-stretch bg-violet-50 sm:min-h-80">
-            <Image src="/images/home/final-cta-family.jpg" alt="A parent and child learning together at home" fill sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover" unoptimized fetchPriority="high" />
+          <div className="relative aspect-[4/5] min-h-56 self-stretch bg-violet-50 sm:aspect-square sm:min-h-80 lg:aspect-auto">
+            <Image src="/images/home/kids-reading-hero.jpg" alt="A young child practising letter sounds on a tablet with her parent" fill sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover" unoptimized fetchPriority="high" />
           </div>
         </div>
       </section>
