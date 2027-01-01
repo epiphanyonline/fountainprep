@@ -7,7 +7,7 @@ import {voicePlan} from "./unifiedVoice";
 import {chooseDeviceVoice} from "./deviceVoiceSelection";
 import {approveBrowserVoice,onVoiceFocus,takeVoiceFocus} from "./voiceInteraction";
 
-export default function DeviceReadAloud({text,context,label="Listen",allowBrowserVoice=false,disabled=false}:{text:string;context:LearningContext;label?:string;allowBrowserVoice?:boolean;disabled?:boolean}){
+export default function DeviceReadAloud({text,context,label="Listen",allowBrowserVoice=false,disabled=false,large=false}:{text:string;context:LearningContext;label?:string;allowBrowserVoice?:boolean;disabled?:boolean;large?:boolean}){
  const owner=useRef({}),playingRef=useRef<SpeechSynthesisUtterance[]|null>(null);
  const [playing,setPlaying]=useState(false),[status,setStatus]=useState(""),[waiting,setWaiting]=useState(false);
  const timer=useRef<ReturnType<typeof setTimeout>|null>(null);
@@ -51,7 +51,7 @@ export default function DeviceReadAloud({text,context,label="Listen",allowBrowse
   utterances.forEach(u=>speech.speak(u));
  }
  return <div className="mt-2">
-  <button type="button" onClick={listen} disabled={waiting||disabled} aria-pressed={playing} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-violet-200 px-3 py-2 text-sm font-medium text-violet-800 disabled:opacity-50">{playing?<Square size={15}/>:<Volume2 size={17}/>} {playing?"Stop":waiting?"Loading…":label}</button>
+  <button type="button" onClick={listen} disabled={waiting||disabled} aria-pressed={playing} className={large?"flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 py-3 text-lg font-bold text-white disabled:opacity-50":"inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-violet-200 px-3 py-2 text-sm font-medium text-violet-800 disabled:opacity-50"}>{playing?<Square size={15}/>:<Volume2 size={17}/>} {playing?"Stop":waiting?"Loading…":label}</button>
   {status&&<p role="status" className="mt-1 text-xs text-slate-600">{status}</p>}
  </div>;
 }
