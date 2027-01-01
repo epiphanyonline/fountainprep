@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import NewYearAnnouncement from '../../components/communications/NewYearAnnouncement'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '../../lib/supabase'
@@ -146,6 +147,7 @@ export default function LearnerDashboardPage() {
           </div>
         </section>
 
+        <NewYearAnnouncement/>
         {message ? (
           <section className="message-card">
             <strong>Profile issue</strong>

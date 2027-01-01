@@ -1,6 +1,7 @@
 ﻿'use client'
 
 import Link from 'next/link'
+import {newYearTitle,newYearMessage} from '../../components/communications/newYear'
 import {
   useCallback,
   useEffect,
@@ -25,6 +26,7 @@ type FilterType =
 
 type EmailTemplate =
   | 'GENERAL'
+  | 'NEW_YEAR_2027'
   | 'COMPLETE_PARENT'
   | 'COMPLETE_ADULT'
 
@@ -143,6 +145,8 @@ export default function AdminParentsPage() {
 
   const [template, setTemplate] =
     useState<EmailTemplate>('GENERAL')
+
+  const [purpose,setPurpose]=useState<'marketing'|'service'>('marketing')
 
   const [emailSubject, setEmailSubject] =
     useState('')
@@ -707,6 +711,7 @@ export default function AdminParentsPage() {
 
   function resetComposer() {
     setTemplate('GENERAL')
+    setPurpose('marketing')
     setEmailSubject('')
     setEmailHeading('')
     setEmailMessage('')
@@ -726,6 +731,15 @@ export default function AdminParentsPage() {
     value: EmailTemplate
   ) {
     setTemplate(value)
+    setPurpose('marketing')
+    if(value==='NEW_YEAR_2027'){
+      setEmailSubject(newYearTitle)
+      setEmailHeading('Happy New Year! Discover the new Fountain Prep.')
+      setEmailMessage(newYearMessage)
+      setButtonText('Discover the new Fountain Prep')
+      setButtonUrl('https://www.fountainprep.com')
+      return
+    }
 
     if (
       value === 'GENERAL'
@@ -954,7 +968,7 @@ If you need help getting started, simply reply to this email and our team will b
                   null,
 
                 audienceType,
-
+                purpose,
                 recipients,
               }),
           }
@@ -968,6 +982,7 @@ If you need help getting started, simply reply to this email and our team will b
         message?: string
         sent?: number
         failed?: number
+        skipped?: number
       } = {}
 
       try {
@@ -995,18 +1010,7 @@ If you need help getting started, simply reply to this email and our team will b
       const failed =
         result.failed ?? 0
 
-      showNotice(
-        failed === 0
-          ? `âœ“ Email sent successfully. ${sent} recipient${
-              sent === 1
-                ? ''
-                : 's'
-            } Â· 0 failed.`
-          : `Communication completed. ${sent} sent Â· ${failed} failed.`,
-        failed === 0
-          ? 'success'
-          : 'info'
-      )
+      showNotice(`Communication complete: ${sent} accepted by email provider · ${failed} failed · ${result.skipped??0} excluded (no marketing permission).`, failed===0?'success':'info')
 
       setShowComposer(false)
       setSelectedIds([])
@@ -1925,6 +1929,8 @@ If you need help getting started, simply reply to this email and our team will b
                   communication
                 </option>
 
+                <option value="NEW_YEAR_2027">2027 New Year learning announcement</option>
+
                 <option value="COMPLETE_PARENT">
                   Parent setup
                   reminder
@@ -1935,6 +1941,14 @@ If you need help getting started, simply reply to this email and our team will b
                   reminder
                 </option>
               </select>
+            </label>
+
+            <label style={styles.fieldLabel}>Email purpose
+              <select style={styles.input} value={purpose} onChange={e=>setPurpose(e.target.value==='service'?'service':'marketing')}>
+                <option value="marketing">Optional learning updates and promotions (opted-in accounts only)</option>
+                <option value="service" disabled={template==='NEW_YEAR_2027'}>Essential account or lesson notice — no promotional content</option>
+              </select>
+              <span style={{fontSize:13,color:'#655873'}}>{purpose==='marketing'?'Only eligible, verified opt-in recipients will receive this email. An unsubscribe link is added automatically.':'Use only for essential account, booking, payment or lesson information, not offers or new learning features.'}</span>
             </label>
 
             <label

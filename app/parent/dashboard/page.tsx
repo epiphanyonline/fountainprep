@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import NewYearAnnouncement from '../../components/communications/NewYearAnnouncement'
 import { LIVE_SUBJECTS } from '../../config/liveSubjects'
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
@@ -299,6 +300,7 @@ export default function ParentDashboardPage() {
         </div>
       </section>
 
+      <NewYearAnnouncement/>
       <section className="quickGrid">
         {quickActions.map((item) => (
           <Link href={item.href} className="quickCard" key={item.title}>

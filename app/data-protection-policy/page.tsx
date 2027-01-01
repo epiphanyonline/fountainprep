@@ -8,7 +8,7 @@ export default function DataProtectionPolicyPage() {
       <section className="legal-card">
         <p className="legal-eyebrow">Fountain Prep Policy</p>
         <h1>Data Protection Policy</h1>
-        <p className="legal-updated">Last updated: 20 July 2026</p>
+        <p className="legal-updated">Last updated: 1 January 2027</p>
 
         <section>
           <h2>1. Who We Are</h2>
@@ -98,6 +98,7 @@ export default function DataProtectionPolicyPage() {
             <li>To process bookings, payments, credits and refunds.</li>
             <li>To review, verify and administer tutor applications.</li>
             <li>To communicate about lessons, accounts and support requests.</li>
+            <li>With your optional consent, to email learning updates and offers. You can withdraw consent at any time in <Link href="/account#email-preferences">Email preferences</Link> or through the unsubscribe link in every promotional email. This does not affect essential service messages.</li>
             <li>To identify, record and respond to safeguarding concerns.</li>
             <li>To prevent fraud, misuse, security incidents and unlawful activity.</li>
             <li>To maintain records, resolve disputes and meet legal obligations.</li>

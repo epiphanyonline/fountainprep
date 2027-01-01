@@ -7,6 +7,7 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import EmailPreferences from "../components/communications/EmailPreferences";
 import { supabase } from "../lib/supabase";
 import {
   getAcademySubscriptionAccess,
@@ -677,6 +678,7 @@ export default function AccountPage() {
             </div>
           </div>
 
+          {profile.role === "PARENT" && <EmailPreferences/>}
           {profile.role === "PARENT" ? (
             <section
               style={{

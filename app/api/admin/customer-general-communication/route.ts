@@ -31,6 +31,7 @@ type Recipient = {
   name?: string
   email?: string | null
   accountType?: 'PARENT' | 'ADULT_LEARNER' | string
+  unsubscribeToken?: string
 }
 
 type RequestBody = {
@@ -41,6 +42,7 @@ type RequestBody = {
   buttonUrl?: string | null
   audienceType?: string
   recipients?: Recipient[]
+  purpose?: 'marketing' | 'service'
 }
 
 function escapeHtml(value: string) {
@@ -58,9 +60,9 @@ function formatParagraphs(value: string) {
     .trim()
     .split(/\n\s*\n/)
     .map((paragraph) => {
-      const content = escapeHtml(
-        paragraph.trim()
-      ).replace(/\n/g, '<br />')
+      const content = paragraph.trim().split(/(https:\/\/www\.fountainprep\.com\/[^\s<>"']*)/g).map((part,index)=>index%2===1
+        ? `<a href="${escapeHtml(part)}" style="color:#6d28d9;font-weight:700">${escapeHtml(part)}</a>`
+        : escapeHtml(part)).join('').replace(/\n/g, '<br />')
 
       return `
         <p
@@ -84,12 +86,14 @@ function buildEmailHtml({
   message,
   buttonText,
   buttonUrl,
+  unsubscribeUrl,
 }: {
   recipientName: string
   heading: string
   message: string
   buttonText?: string | null
   buttonUrl?: string | null
+  unsubscribeUrl?: string
 }) {
   const safeName = escapeHtml(recipientName)
   const safeHeading = escapeHtml(heading)
@@ -321,9 +325,9 @@ function buildEmailHtml({
                       text-align:center;
                     "
                   >
-                    You are receiving this message
-                    because you have a Fountain Prep
-                    account.
+                    ${unsubscribeUrl
+                      ? `You agreed to receive optional Fountain Prep learning updates. <a href="${escapeHtml(unsubscribeUrl)}" style="color:#6d28d9">Unsubscribe from optional email updates</a>. Essential account notifications remain unaffected.`
+                      : 'You are receiving this message because you have a Fountain Prep account.'}
                   </td>
                 </tr>
               </table>
@@ -396,6 +400,7 @@ export async function POST(
     const audienceType =
       body.audienceType?.trim() || 'MIXED'
 
+    const marketing = body.purpose !== 'service'
     const recipients =
       body.recipients ?? []
 
@@ -474,8 +479,31 @@ export async function POST(
       })
     }
 
-    const validRecipients =
-      Array.from(recipientMap.values())
+    const selectedRecipients = Array.from(recipientMap.values())
+    let validRecipients = selectedRecipients
+    if (marketing && selectedRecipients.length) {
+      const userIds = selectedRecipients.flatMap(r => r.userId ? [r.userId] : [])
+      // Only explicit current, confirmed learner/parent consent is eligible.
+      if (!userIds.length) validRecipients = []
+      else {
+        const {data:preferences,error} = await supabaseAdmin.from('customer_marketing_preferences')
+          .select('user_id,email,opted_in,consented_at,consent_version,unsubscribe_token')
+          .in('user_id',userIds).eq('opted_in',true)
+        if(error) return NextResponse.json({error:'Unable to verify marketing consent. No emails were sent.'},{status:503})
+        const byUser = new Map((preferences??[]).map(p=>[p.user_id,p]))
+        const checked = await Promise.all(selectedRecipients.map(async r=>{
+          const p = r.userId ? byUser.get(r.userId) : undefined
+          if(!p || p.email!==r.email || !p.consented_at || !p.consent_version || !p.unsubscribe_token)return null
+          const {data:{user},error:authError}=await supabaseAdmin.auth.admin.getUserById(p.user_id)
+          if(authError || !user?.email_confirmed_at || user.email?.trim().toLowerCase()!==p.email || (user.banned_until && Date.parse(user.banned_until)>Date.now()))return null
+          const {data:profile}=await supabaseAdmin.from('user_profiles').select('role').eq('id',p.user_id).maybeSingle()
+          return profile?.role==='PARENT'?{...r,unsubscribeToken:p.unsubscribe_token as string}:null
+        }))
+        validRecipients=checked.filter((r): r is NonNullable<typeof r>=>r!==null)
+      }
+      if(!validRecipients.length)return NextResponse.json({error:'No selected account has verified permission for marketing emails. No emails were sent.',skipped:selectedRecipients.length},{status:400})
+    }
+    const skipped=selectedRecipients.length-validRecipients.length
 
     if (validRecipients.length === 0) {
       return NextResponse.json(
@@ -522,10 +550,7 @@ if (
 const communicationId =
   communication.id
 
-const results =
-  await Promise.allSettled(
-    validRecipients.map(
-      async (recipient) => {
+const deliver = async (recipient:Recipient) => {
         const email =
           recipient.email?.trim()
 
@@ -543,6 +568,13 @@ const results =
           new Date().toISOString()
 
         try {
+          const unsubscribeUrl = marketing && recipient.unsubscribeToken
+            ? 'https://www.fountainprep.com/email/unsubscribe?token='+encodeURIComponent(recipient.unsubscribeToken)
+            : undefined
+          if(marketing){
+            const {data:latest,error:prefError}=await supabaseAdmin.from('customer_marketing_preferences').select('opted_in,email,unsubscribe_token').eq('user_id',recipient.userId!).maybeSingle()
+            if(prefError||!latest?.opted_in||latest.email!==email||latest.unsubscribe_token!==recipient.unsubscribeToken)throw new Error('Marketing permission is no longer active.')
+          }
           const {
             data,
             error,
@@ -552,12 +584,14 @@ const results =
                 'Fountain Prep <support@fountainprep.com>',
               to: email,
               subject,
+              ...(unsubscribeUrl?{headers:{'List-Unsubscribe': '<'+unsubscribeUrl+'>','List-Unsubscribe-Post':'List-Unsubscribe=One-Click'}}:{}),
               html: buildEmailHtml({
                 recipientName,
                 heading,
                 message,
                 buttonText,
                 buttonUrl,
+                unsubscribeUrl,
               }),
             })
 
@@ -668,8 +702,15 @@ const results =
           throw error
         }
       }
-    )
-  )
+
+const results: PromiseSettledResult<{email:string,resendId:string|null}>[] = []
+if(marketing){
+  // Pace promotional email requests to avoid overwhelming the existing provider.
+  for(const [index,recipient] of validRecipients.entries()){
+    if(index)await new Promise(resolve=>setTimeout(resolve,600))
+    results.push(...await Promise.allSettled([deliver(recipient)]))
+  }
+}else results.push(...await Promise.allSettled(validRecipients.map(deliver)))
 
 const sent =
   results.filter(
@@ -714,6 +755,7 @@ if (communicationUpdateError) {
 
       sent,
       failed,
+      skipped,
 
       message:
         failed === 0
