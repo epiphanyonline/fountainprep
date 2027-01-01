@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import SupportAssistant from './SupportAssistant'
 
 const categories = [
   'general',
@@ -17,6 +18,7 @@ const categories = [
 
 export default function SupportWidget() {
   const [open, setOpen] = useState(false)
+  const [assistant, setAssistant] = useState(true)
   const [visitorName, setVisitorName] = useState('')
   const [visitorEmail, setVisitorEmail] = useState('')
   const [visitorPhone, setVisitorPhone] = useState('')
@@ -58,7 +60,7 @@ export default function SupportWidget() {
       return
     }
 
-    if (!visitorEmail.trim()) {
+    if (!visitorEmail.trim() && !(await supabase.auth.getSession()).data.session) {
       setStatus('Please enter your email so we can reply.')
       return
     }
@@ -67,22 +69,19 @@ export default function SupportWidget() {
     setStatus('Sending...')
 
     try {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
+      const token = (await supabase.auth.getSession()).data.session?.access_token
 
       const res = await fetch('/api/support', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
         body: JSON.stringify({
           visitorName,
           visitorEmail,
           visitorPhone,
-          role: user ? role : role || 'VISITOR',
+          role: role || 'VISITOR',
           category,
           subject,
           message,
-          userId: user?.id ?? null,
         }),
       })
 
@@ -114,6 +113,7 @@ export default function SupportWidget() {
 
   function closePanel() {
     setOpen(false)
+    setAssistant(true)
     setSubmitted(false)
     setStatus('')
     setTicketNumber('')
@@ -166,7 +166,8 @@ export default function SupportWidget() {
               </button>
             </div>
 
-            {!submitted ? (
+            {!submitted && <div className="mb-4 flex gap-2"><button type="button" onClick={()=>setAssistant(true)} aria-pressed={assistant} className="flex-1 rounded-lg border border-violet-200 px-2 py-2 text-sm font-bold text-violet-800">Instant support</button><button type="button" onClick={()=>setAssistant(false)} aria-pressed={!assistant} className="flex-1 rounded-lg border border-violet-200 px-2 py-2 text-sm font-bold text-violet-800">Contact our team</button></div>}
+            {!submitted && assistant ? <SupportAssistant contact={()=>setAssistant(false)}/> : !submitted ? (
               <div className="form">
                 <input
                   value={visitorName}

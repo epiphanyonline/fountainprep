@@ -1,12 +1,8 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@supabase/supabase-js'
+import { supportDb as supabaseAdmin, supportIdentity } from './identity'
 
 export const dynamic = 'force-dynamic'
 
-const supabaseAdmin = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-)
 
 type SupportRequestBody = {
   visitorName?: string
@@ -23,29 +19,24 @@ export async function POST(req: Request) {
   try {
     const body = (await req.json()) as SupportRequestBody
 
-    const role = cleanText(body.role || 'VISITOR').toUpperCase()
+    const identity = await supportIdentity(req)
+    if (req.headers.has('authorization') && !identity) return NextResponse.json({error:'Please sign in again.'},{status:401})
+    const requestedRole = cleanText(body.role || 'VISITOR').toUpperCase()
+    const role = ['PARENT','TUTOR','VISITOR'].includes(requestedRole) ? requestedRole : 'VISITOR'
     const category = cleanText(body.category || 'general')
     const subject = cleanText(body.subject)
     const message = cleanText(body.message)
-    const userId = body.userId || null
+    const userId = identity?.user.id || null
     const visitorPhone = cleanText(body.visitorPhone)
 
     let visitorName = cleanText(body.visitorName)
     let visitorEmail = cleanText(body.visitorEmail).toLowerCase()
 
-    if (userId && !visitorEmail) {
-      const { data: authUser, error: authError } =
-        await supabaseAdmin.auth.admin.getUserById(userId)
-
-      if (!authError && authUser?.user) {
-        visitorEmail = authUser.user.email || ''
-        visitorName =
-          visitorName ||
-          authUser.user.user_metadata?.full_name ||
-          authUser.user.user_metadata?.name ||
-          role
-      }
+    if (identity) {
+      visitorEmail = identity.user.email || ''
+      visitorName = visitorName || identity.user.user_metadata?.full_name || role
     }
+    if (subject.length > 200 || message.length > 8000 || visitorEmail.length > 254 || visitorName.length > 200 || visitorPhone.length > 80 || category.length > 80) return NextResponse.json({error:'Please shorten your enquiry.'},{status:400})
 
     if (!subject || !message) {
       return NextResponse.json(
@@ -89,7 +80,7 @@ export async function POST(req: Request) {
 
     if (threadError || !thread) {
       return NextResponse.json(
-        { error: threadError?.message || 'Unable to create enquiry.' },
+        { error: 'Unable to create enquiry.' },
         { status: 500 }
       )
     }
@@ -105,7 +96,7 @@ export async function POST(req: Request) {
 
     if (messageError) {
       return NextResponse.json(
-        { error: messageError.message },
+        { error: 'Unable to save enquiry.' },
         { status: 500 }
       )
     }

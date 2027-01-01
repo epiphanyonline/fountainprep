@@ -12,11 +12,12 @@ export const mandarinFoundationCourse = createFoundationCourse({
     "source": "Hello",
     "target": "你好",
     "pronunciation": "nǐ hǎo",
-    "pronunciationTip": "Use a dipping third tone on both syllables.",
+    "pronunciationTip": "Pinyin keeps both third-tone marks, but in speech the first syllable changes to a rising second tone: ní hǎo.",
     "acceptedAnswers": [
       "你好",
       "nǐ hǎo",
-      "ni hao"
+      "ni hao",
+      "ní hǎo"
     ],
     "scenarioPrompt": "You meet a new classmate. Greet them."
   },
@@ -42,12 +43,13 @@ export const mandarinFoundationCourse = createFoundationCourse({
     "source": "How are you?",
     "target": "你好吗？",
     "pronunciation": "nǐ hǎo ma",
-    "pronunciationTip": "Keep ma light because it is a question particle.",
+    "pronunciationTip": "Say ní hǎo with a rising first syllable; keep ma light because it is a question particle.",
     "acceptedAnswers": [
       "你好吗",
       "你好吗？",
       "nǐ hǎo ma",
-      "ni hao ma"
+      "ni hao ma",
+      "ní hǎo ma"
     ],
     "scenarioPrompt": "You meet a friend. Ask how they are."
   },

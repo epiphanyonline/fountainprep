@@ -129,12 +129,13 @@ export default function AdminMessagesPage() {
 
   setNotice('Sending reply...')
 
+  const token = (await supabase.auth.getSession()).data.session?.access_token
+  if (!token) { setNotice('Please sign in again.'); return }
   const res = await fetch('/api/support/reply', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
     body: JSON.stringify({
       threadId: selectedThread.id,
-      adminUserId,
       reply: reply.trim(),
     }),
   })
@@ -200,6 +201,7 @@ export default function AdminMessagesPage() {
       <section className="hero">
         <p className="eyebrow">Admin Messages</p>
         <h1>Support inbox</h1>
+        <a href="/admin/messages/assistant" style={{display:"inline-block",marginTop:8,color:"#6d28d9",fontWeight:700}}>AI support enquiry report →</a>
         <p className="subtitle">
           Manage enquiries, tutor messages, parent support, complaints and safeguarding messages.
         </p>

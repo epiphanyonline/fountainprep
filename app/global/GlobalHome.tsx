@@ -39,6 +39,7 @@ export default function GlobalHome({mode,root=false,aiAvailable=true}:{mode?:"te
      <ArrowRight aria-hidden className={styles.cardArrow} size={19}/>
     </Link>)}
    </nav>
+   {mode&&<div style={{display:'flex',flexWrap:'wrap',gap:12,marginTop:18}}><Link href="/languages/spanish" style={{color:'#6d28d9',fontWeight:700}}>Learn Spanish →</Link><Link href="/languages/mandarin" style={{color:'#6d28d9',fontWeight:700}}>Learn Mandarin →</Link></div>}
   </section>
   {mode&&<section className={styles.wallet} aria-labelledby="wallet-heading">
    <span className={styles.walletIcon}><Wallet size={25} aria-hidden/></span>

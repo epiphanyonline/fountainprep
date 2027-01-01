@@ -32,11 +32,19 @@ const groups:readonly {id:string;title:string;rows:readonly Row[]}[]=[
   ["Tomorrow","Make a simple plan for the next day.","Mañana","明天","Ọ̀la","Echi","Gobe","Demain"]
  ]}
 ];
+const mandarinPinyin:Record<string,readonly string[]>={
+ "conversation-repair":["wǒ míngbai","wǒ bù míngbai","qǐng shuō màn yìdiǎn","qǐng zài shuō yí biàn","méi wèntí"],
+ journey:["shìchǎng zài nǎlǐ","xǐshǒujiān zài nǎlǐ","wǒ xūyào bāngzhù","wǒ yào qù xuéxiào","wǒ zài zhèlǐ"],
+ shopping:["zhège duōshao qián","tài guì le","wǒ xiǎng mǎi zhège","wǒ è le","wǒ kě le"],
+ daily:["wǒ hěn gāoxìng","wǒ lèi le","wǒ xǐhuan yīnyuè","jīntiān","míngtiān"]
+};
 export function expandedLanguageLessons(language:Language):LanguageLesson[]{
  const column=LANGUAGES.indexOf(language)+2;
  return groups.flatMap(group=>group.rows.map((row,i)=>{
   const target=row[column] as string;
   const accepted=language==="french"&&target.includes("(e).")?[target.replace("(e)",""),target.replace("(e)","e")]:language==="spanish"&&target.includes("o/a.")?[target.replace("o/a","o"),target.replace("o/a","a")]:[];
-  return {id:language+"-global-"+group.id+"-"+(i+1),unit:group.title,unitId:language+"-"+group.id,title:row[0],objective:"Use this expression in a natural exchange and recognise its meaning.",phrases:[{source:row[0],target}],practice:{prompt:row[1]+" Write the target-language expression.",example:target,acceptedAnswers:accepted}};
+  const pronunciation=language==="mandarin"?mandarinPinyin[group.id]?.[i]:undefined;
+  if(pronunciation)accepted.push(pronunciation,pronunciation.normalize("NFD").replace(/[\u0300-\u036f]/g,""));
+  return {id:language+"-global-"+group.id+"-"+(i+1),unit:group.title,unitId:language+"-"+group.id,title:row[0],objective:"Use this expression in a natural exchange and recognise its meaning.",phrases:[{source:row[0],target,pronunciation}],practice:{prompt:row[1]+" Write the target-language expression.",example:target,acceptedAnswers:accepted}};
  }));
 }

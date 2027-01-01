@@ -1,20 +1,19 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@supabase/supabase-js'
+import { supportDb as supabaseAdmin, supportIdentity } from '../identity'
 
 export const dynamic = 'force-dynamic'
 
-const supabaseAdmin = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-)
 
 export async function POST(req: Request) {
   try {
-    const { threadId, adminUserId, reply } = await req.json()
+    const identity = await supportIdentity(req)
+    if (!identity || identity.role !== 'ADMIN') return NextResponse.json({error:'Admin access required.'},{status:403})
+    const adminUserId = identity.user.id
+    const { threadId, reply } = await req.json()
 
-    if (!threadId || !adminUserId || !reply?.trim()) {
+    if (typeof threadId !== 'string' || typeof reply !== 'string' || !reply.trim() || reply.length > 8000) {
       return NextResponse.json(
-        { error: 'Thread ID, admin ID and reply are required.' },
+        { error: 'Thread ID and a valid reply are required.' },
         { status: 400 }
       )
     }
@@ -70,7 +69,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: true })
   } catch (error: any) {
     return NextResponse.json(
-      { error: error?.message || 'Something went wrong.' },
+      { error: 'Something went wrong.' },
       { status: 500 }
     )
   }
